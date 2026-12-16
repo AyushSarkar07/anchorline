@@ -101,7 +101,7 @@ async function runDailyReportJob(ctx: AppContext, ran: string[], skipped: string
   const due = new Date(st.session.open.getTime() - reportLeadMin() * 60_000);
   if (now < due || now > st.session.close) return;
   const slot = `daily-report:${st.date}`;
-  const prior = await ctx.db.one<any>(`SELECT status FROM emails_out WHERE kind='daily-report' AND report_date=$1`, [st.date]);
+  const prior = await ctx.db.one<any>(`SELECT status FROM emails_out WHERE mode=$2 AND kind='daily-report' AND report_date=$1`, [st.date, ctx.mode]);
   if (prior?.status === 'sent') return;
   // retry failures at most every 5 minutes, using a rolling slot
   const id = await claim(ctx, 'daily_report', `${slot}:${Math.floor(now.getTime() / (5 * 60_000))}`);

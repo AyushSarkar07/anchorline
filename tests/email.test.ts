@@ -93,6 +93,12 @@ describe('daily report', () => {
     e.clock.t = new Date('2026-12-16T14:05:00Z'); await tick(e.ctx); expect(e.mailer.sent.filter(m => /daily report/.test(m.subject)).length).toBe(1);
     const h = await makeEnv({ start: new Date('2026-12-25T14:05:00Z') }); await tick(h.ctx); expect(h.mailer.sent.length).toBe(0);
   });
+  it('regression: a DEMO report for the same date must not suppress the LIVE report', async () => {
+    const e = await makeEnv({ start: new Date('2026-12-16T14:05:00Z') });
+    await e.ctx.db.query(`INSERT INTO emails_out(mode, kind, to_addr, subject, body_text, status, report_date) VALUES ('demo','daily-report','x@y.z','demo','demo','sent','2026-12-16')`);
+    await tick(e.ctx); expect(e.mailer.sent.filter(m => /daily report/.test(m.subject)).length).toBe(1);
+    expect((await e.ctx.db.one<any>(`SELECT status FROM emails_out WHERE mode='live' AND kind='daily-report'`)).status).toBe('sent');
+  });
   it('reports a missing integration honestly when no mailer exists (recorded as failed, not lost)', async () => {
     const e = await makeEnv({ withMailer: false }); await sendDailyReport(e.ctx, '2026-12-16');
     expect((await e.ctx.db.one<any>(`SELECT status, last_error FROM emails_out`)).last_error).toMatch(/not configured/i);
