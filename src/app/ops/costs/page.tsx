@@ -3,7 +3,7 @@ import { requireRole } from '@/lib/auth';
 import { OpsShell } from '@/components/Shell';
 import { Table, Usd, Stat, Pill } from '@/components/ui';
 import { costSummary } from '@/lib/metrics';
-import { fixedDailyCosts } from '@/lib/costs';
+import { fixedDailyCosts, listCost, LIST_PRICE } from '@/lib/costs';
 export const dynamic = 'force-dynamic';
 
 const BASIS: Record<string, [string, 'ok' | 'mid' | 'bad' | 'info']> = {
@@ -28,6 +28,10 @@ export default async function Costs() {
   const llmCalls = sumCat('llm', 'n'), llmTokens = sumCat('llm', 'qty'), newsReq = sumCat('news_calls', 'n');
   const mailsSent = (await db.one<any>(`SELECT COUNT(*)::int AS n FROM emails_out WHERE mode=$1 AND status='sent'`, [mode]))?.n ?? 0;
   const fmtN = (n: number) => n.toLocaleString('en-US');
+  const listDays = (await db.query<any>(`SELECT (created_at AT TIME ZONE 'America/New_York')::date AS day, COUNT(*)::int AS n, COALESCE(SUM((usage->>'input_tokens')::numeric),0) AS tin, COALESCE(SUM((usage->>'output_tokens')::numeric),0) AS tout FROM analyses WHERE mode=$1 AND simulated=FALSE GROUP BY 1 ORDER BY 1 DESC`, [mode]))
+    .map((r: any) => ({ day: String(r.day instanceof Date ? r.day.toISOString() : r.day).slice(0, 10), n: Number(r.n), tin: Number(r.tin), tout: Number(r.tout), usd: listCost(Number(r.tin), Number(r.tout)) }));
+  const listTotal = listDays.reduce((t, r) => t + r.usd, 0);
+  const listPerTrade = cs.completed_trades ? listTotal / cs.completed_trades : null; const listPerEvent = cs.analysed_events ? listTotal / cs.analysed_events : null;
   const estEnd = dayRows.length ? (cum / elapsed) * 5 : null;
   return (
     <OpsShell path="/ops/costs" mode={mode} session={session} title="Operating Costs" sub="What it costs to run the system each day">
@@ -44,6 +48,16 @@ export default async function Costs() {
         <Stat label="News requests" note="every feed, every poll"><span className="num">{fmtN(newsReq)}</span></Stat>
         <Stat label="E-mails sent" note="reports and replies"><span className="num">{fmtN(mailsSent)}</span></Stat>
       </div>
+      <h2>At list price</h2>
+      <p className="muted">What the same usage would cost at the published {LIST_PRICE.model} rate (${LIST_PRICE.inPerM.toFixed(2)} per million input tokens, ${LIST_PRICE.outPerM.toFixed(2)} per million output tokens). Nothing was billed; this is the running cost once the free tier ends.</p>
+      <div className="grid g4">
+        <Stat label="Model usage so far" note="all analyses to date"><Usd v={listTotal} d={2} /></Stat>
+        <Stat label="Latest day" note={listDays[0]?.day ?? 'no analyses yet'}><Usd v={listDays[0]?.usd ?? 0} d={2} /></Stat>
+        <Stat label="Per completed trade" note={`${cs.completed_trades} closed trades`}>{listPerTrade != null ? <Usd v={listPerTrade} d={2} /> : <span className="muted" style={{ fontSize: 16 }}>No closed trades yet</span>}</Stat>
+        <Stat label="Per analysed event" note={`${cs.analysed_events} events analysed`}>{listPerEvent != null ? <Usd v={listPerEvent} d={4} /> : <span className="muted" style={{ fontSize: 16 }}>None analysed yet</span>}</Stat>
+      </div>
+      <Table head={['Day (ET)', 'Analyses', 'Input tokens', 'Output tokens', 'At list price']} right={[1, 2, 3, 4]} empty="No analyses yet." name="list-price" tools={false}
+        rows={listDays.map(r => [r.day, <span key="a" className="num">{fmtN(r.n)}</span>, <span key="b" className="num">{fmtN(r.tin)}</span>, <span key="c" className="num">{fmtN(r.tout)}</span>, <Usd key="d" v={r.usd} d={2} />])} />
       <p className="muted">Projected cost for the five-session pilot: {estEnd != null ? <b><Usd v={estEnd} d={2} /></b> : <b>Estimate unavailable</b>}</p>
       {fixedDailyCosts().every(r => r.amount === 0) && process.env.LLM_PRICE_IN_PER_MTOK === '0' && process.env.LLM_PRICE_OUT_PER_MTOK === '0' && (
         <p className="muted">Every service runs on a free plan (Vercel Hobby, Neon, Gmail, the Alpaca paper API, SEC and RSS feeds, the Gemini free tier), so the cost is $0.00. Usage is still counted in full below.</p>

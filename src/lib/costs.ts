@@ -50,3 +50,11 @@ export async function ensureFixedCosts(db: Db, mode: Mode, now: Date, env = proc
     await recordCost(db, { mode, at: now, category: r.category, provider: r.provider, quantity: 1, unit: 'day', unit_price: r.amount, amount: r.amount, basis: r.basis, ref });
   }
 }
+
+/** Published standard rate for the model in use. This prices usage as if billed; it is NOT what was charged on the free tier. */
+export const LIST_PRICE = {
+  model: 'Gemini 3.5 Flash-Lite',
+  inPerM: Number(process.env.LLM_LIST_IN_PER_MTOK ?? 0.3),
+  outPerM: Number(process.env.LLM_LIST_OUT_PER_MTOK ?? 2.5),
+};
+export const listCost = (tokensIn: number, tokensOut: number, price = LIST_PRICE) => (tokensIn * price.inPerM + tokensOut * price.outPerM) / 1_000_000;
