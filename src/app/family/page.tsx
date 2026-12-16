@@ -1,0 +1,43 @@
+import { getDb } from '@/lib/db';
+import { requireRole } from '@/lib/auth';
+import { DemoBanner, DemoTag } from '@/components/Shell';
+import { Stat, Usd, Pct, LineChart, Table, Status, Time, Pill, Bar } from '@/components/ui';
+import { familyView, validateAllocations } from '@/lib/families';
+import { FIXED_RULES } from '@/lib/policy';
+export const dynamic = 'force-dynamic';
+
+/** A family representative can only ever see the family bound to their session — there is no id in the URL to tamper with. */
+export default async function FamilyPage() {
+  const { session, mode } = await requireRole('family');
+  const db = await getDb();
+  const v = session.family ? await familyView(db, mode, session.family, FIXED_RULES.STARTING_CAPITAL) : null;
+  const alloc = await validateAllocations(db);
+  return (
+    <>
+      <DemoBanner mode={mode} />
+      <><a className="skip" href="#main">Skip to content</a><main className="owner" id="main">
+        <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>{v ? v.family.name : 'Family portfolio'} <DemoTag mode={mode} /></h1><div className="sub">Your family's share of the Anchorline Capital pilot portfolio</div></div><a href="/logout">Sign out</a></div>
+        {!v && <div className="banner err">No family is mapped to this access code.</div>}
+        {v && (<>
+          {v.family.is_placeholder && <div className="banner demo"><b>Illustrative allocation.</b> Real family ownership percentages have not been loaded; this view uses a clearly-labelled equal-share placeholder ({v.family.allocation_pct.toFixed(2)}%).</div>}
+          {!alloc.ok && <div className="banner warn">{alloc.message}</div>}
+          <div className="grid g4">
+            <Stat label="Your initial capital" note={`${v.family.allocation_pct.toFixed(2)}% of $${FIXED_RULES.STARTING_CAPITAL.toLocaleString()}`}><Usd v={v.initial_capital} d={0} /></Stat>
+            <Stat label="Current value"><Usd v={v.current_value} d={0} /></Stat>
+            <Stat label="Realised return" note="closed trades, your share"><Usd v={v.realised_pnl} d={0} signed /></Stat>
+            <Stat label="Unrealised return" note="open positions, your share"><Usd v={v.unrealised_pnl} d={0} signed /></Stat>
+          </div>
+          <p>Overall portfolio return since the pilot began: <b><Pct v={v.total_return_pct} /></b></p>
+          <h2>Growth of your share</h2>
+          <LineChart title="Value of your family's share" xLabel="Time (IST)" yLabel="Your share (USD)" points={v.growth.map(g => ({ x: g.at, y: g.value }))} baseline={{ y: v.initial_capital, label: 'Your initial capital' }} fmt={x => '$' + Math.round(x).toLocaleString()} />
+          <div className="grid g2" style={{ marginTop: 14 }}>
+            <div><h2>What your money is invested in</h2><Table head={['Stock', 'Your value', '% of portfolio']} right={[1, 2]} empty="Fully in cash. No open positions." rows={v.exposures.map(e => [<b key="a">{e.symbol}</b>, <Usd key="b" v={e.value} />, <Pct key="c" v={e.pct_of_family} signed={false} />])} /></div>
+            <div><h2>Portfolio status</h2><ul><li>Positions are bought only for a specific news event and sold within 3 trading days.</li><li>No single stock may exceed 10% of the portfolio.</li><li>All trades are simulated (paper), no real money is at risk during the pilot.</li></ul></div>
+          </div>
+          <h2>Recent activity</h2>
+          <Table head={['When', 'Stock', 'Reason (news)', 'Status', 'Your result']} right={[4]} empty="No trades yet." rows={v.recent.map(r => [<Time key="a" d={r.at} />, <b key="b">{r.ticker}</b>, r.headline, <Status key="c" s={r.status} />, r.pnl != null ? <Usd key="d" v={r.pnl} d={0} signed /> : <Pill key="d" kind="info">open</Pill>])} />
+        </>)}
+      </main></>
+    </>
+  );
+}

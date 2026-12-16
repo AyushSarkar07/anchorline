@@ -1,0 +1,18 @@
+# Demo video script (2 min 45 s)
+
+**Rules for the recording.** Only show what works. Record the **DEMO replay** environment (the “Demo replay” tag and watermark visible the whole time) for the end-to-end walk-through — it runs the *real* engine on a simulated broker/LLM/fixture news, so it is repeatable. If the live worker has already placed real paper trades by the time you record, add one 15-second cut to the **LIVE** `/ops` page showing real fills and say so out loud. Never claim a demo trade is a live trade. Never show `.env`, the Alpaca keys, or the Vercel/Supabase dashboards with secrets.
+
+Setup (before recording): `npm run seed:demo && npm run dev`, login `demo-karthik`, browser at 1280×800, zoom 100 %.
+
+| Time | Screen | Say |
+|---|---|---|
+| 0:00–0:15 | Login page → **/ops** Overview (Demo replay tag visible) | “Anchorline Capital manages savings for 14 families. An analyst spends two hours before every US open reading filings and news. We built *The Signal Ledger*: an autonomous system that does that job — with a reason, a source link and a risk check behind every paper trade — and nobody has to be awake.” |
+| 0:15–0:40 | **Decision Ledger** list; click the **AAPL TRADE** row | “Every decision is on the ledger — including the ones we declined. Here a real-style 8-K/wire story enters the system. Publication time and discovery time are stored separately; the second wire story is merged as corroboration, not a second trade.” Point at the 8-step journey strip. |
+| 0:40–1:05 | Same page: **2 · AI interpretation** and **3 · Score** | “The LLM returns structured output: what happened, direction, materiality, priced-in risk, contradictions, reasons not to trade. Seven explained factors make a score — 0.725 here against a 0.60 threshold. The LLM only *suggests*; it cannot place an order.” (Mention demo LLM is simulated — the Demo replay tag is on screen.) |
+| 1:05–1:30 | **4 · Risk engine** checklist, **5 · Orders & fills** | “A separate deterministic engine runs 20+ checks: verified paper account, market open, fresh price, 10 % single-stock cap on market value, cash can never go negative. Only then a paper order is sent — and we record the *broker's* fill, not the API response.” |
+| 1:30–1:55 | **6 · Outcome** and **7 · Source learning** (open a closed trade, e.g. AAPL +4 %), then **Source Intelligence** | “Positions exit automatically before day three. The thesis is checked against the real result, and each source's reliability is updated with a Bayesian score — one lucky win can't make a source trusted. Wire service fell from 0.55 to 0.44 after two losses; the score used at entry stays frozen on the trade.” |
+| 1:55–2:15 | **Emails & Policy** | “Karthik changes the rules by e-mail. ‘Raise the minimum score to 0.68 and block TSLA’ became policy v2, applied only to later decisions. ‘Put 20 % in one stock’ was rejected — fixed rules can't be overridden — and a stranger's e-mail was ignored. Every daily report goes out 30 minutes before the open, even on quiet days.” |
+| 2:15–2:35 | **/owner** (log out → `demo-anand`), then **/family** (`demo-family`) | “Mr Anand gets one answer: is the portfolio growing, is the system running, is it inside its rules. A family representative sees only their own share — allocations are placeholders until real percentages are loaded.” |
+| 2:35–2:45 | **/ops → Automation** panel + Risk Monitor | “Scheduled workflows run on the exchange calendar in IST with idempotent jobs and a worker separate from the dashboard. Failures are logged, retried, and alerted. Thank you.” |
+
+**Do not** say the demo trades count toward the 20. **Do** say the 20-trade target is never forced and that sessions before launch are disclosed, not backfilled.

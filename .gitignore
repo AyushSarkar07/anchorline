@@ -1,0 +1,16 @@
+node_modules
+.next
+.env
+.env.local
+.data
+*.log
+.DS_Store
+brief.pdf
+
+.playwright-cli
+.impeccable/review
+*.tsbuildinfo
+.vercel
+.env*.local
+.access-codes.local.txt
+.vercel

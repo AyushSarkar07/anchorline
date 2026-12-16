@@ -1,0 +1,106 @@
+import type { AppContext, EmailCommand, InboundMail } from '@/lib/types';
+import { EmailCommandSchema } from '@/lib/types';
+import { EMAIL_SYSTEM } from '@/adapters/llm';
+import { applyPatch, getActivePolicy, publishPolicy, FIXED_RULES } from '@/lib/policy';
+import { audit, recordError } from '@/lib/util';
+import { llmCost, recordCost } from '@/lib/costs';
+import { flushOutbox } from './report';
+
+const FORBIDDEN = /\b(live trading|live account|real money|margin account|use margin|leverage[d]?|borrow(ing)? (money|cash))\b/i;
+
+export function verifySender(m: InboundMail, allowed: string[]): { ok: boolean; note: string } {
+  const from = m.from.trim().toLowerCase();
+  if (!allowed.map(a => a.toLowerCase()).includes(from)) return { ok: false, note: `Sender ${from || '(none)'} is not in the permitted command-sender list` };
+  const ar = (m.authResults ?? '').toLowerCase();
+  if (/(spf|dkim|dmarc)=(fail|softfail|permerror|temperror)/.test(ar)) return { ok: false, note: `Authentication-Results indicates a spoof/failed check (${ar.slice(0, 120)})` };
+  return { ok: true, note: ar ? 'Sender permitted; mail authentication did not report a failure' : 'Sender permitted (no Authentication-Results header present)' };
+}
+
+/** Pull new mail, record every message, and apply verified policy changes. Idempotent by Message-ID. */
+export async function runEmailIngest(ctx: AppContext): Promise<{ received: number; applied: number; rejected: number; ignored: number; pending_llm: number }> {
+  const sum = { received: 0, applied: 0, rejected: 0, ignored: 0, pending_llm: 0 };
+  if (!ctx.mailer) return sum;
+  let mails: InboundMail[] = [];
+  try { mails = await ctx.mailer.fetchUnseen({ from: ctx.commandSenders }); } catch (e) { await recordError(ctx.db, ctx.mode, 'email.imap', e); }
+  for (const m of mails) {
+    const exists = await ctx.db.one('SELECT id FROM emails_in WHERE message_id=$1', [m.messageId]);
+    if (exists) { await ctx.mailer.markSeen?.(m.messageId).catch(() => {}); continue; }
+    const v = verifySender(m, ctx.commandSenders);
+    const row = await ctx.db.one<{ id: number }>(
+      `INSERT INTO emails_in(mode, message_id, in_reply_to, from_addr, subject, body, received_at, sender_verified, verification_note, status) VALUES ($9,$1,$2,$3,$4,$5,$6,$7,$8,'received') RETURNING id`,
+      [m.messageId, m.inReplyTo ?? null, m.from, m.subject, m.text, m.date, v.ok, v.note, ctx.mode]);
+    sum.received++;
+    await audit(ctx.db, ctx.mode, 'email', 'email.received', 'email_in', String(row!.id), { from: m.from, verified: v.ok });
+    if (!v.ok) {
+      await ctx.db.query(`UPDATE emails_in SET status='ignored_unauthorised', classification='unauthorised', processed_at=$2 WHERE id=$1`, [row!.id, ctx.now()]);
+      sum.ignored++;
+    }
+    await ctx.mailer.markSeen?.(m.messageId).catch(() => {});
+  }
+  const r = await processPendingEmails(ctx);
+  return { ...sum, applied: r.applied, rejected: r.rejected, pending_llm: r.pending_llm, ignored: sum.ignored + r.ignored };
+}
+
+export async function processPendingEmails(ctx: AppContext) {
+  const out = { applied: 0, rejected: 0, ignored: 0, pending_llm: 0 };
+  const rows = await ctx.db.query<any>(`SELECT * FROM emails_in WHERE mode=$1 AND status IN ('received','pending_llm') AND sender_verified=TRUE ORDER BY received_at`, [ctx.mode]);
+  for (const e of rows) {
+    const res = await processCommand(ctx, e);
+    out[res]++;
+  }
+  await flushOutbox(ctx);
+  return out;
+}
+
+async function reply(ctx: AppContext, e: any, kind: string, subject: string, body: string) {
+  await ctx.db.query(`INSERT INTO emails_out(mode, kind, to_addr, subject, body_text, status, in_reply_to_email) VALUES ($6,$1,$2,$3,$4,'queued',$5)`, [`${kind}-${e.id}`, e.from_addr, subject, body, e.id, ctx.mode]);
+}
+
+async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rejected' | 'ignored' | 'pending_llm'> {
+  const finish = (status: string, classification: string, result: unknown, version?: number) =>
+    ctx.db.query(`UPDATE emails_in SET status=$2, classification=$3, result=$4, policy_version=$5, processed_at=$6 WHERE id=$1`, [e.id, status, classification, JSON.stringify(result), version ?? null, ctx.now()]);
+  const subj = `Re: ${e.subject || '(no subject)'}`;
+  if (!ctx.llm) { await finish('pending_llm', 'unclassified', { note: 'LLM not configured; will retry' }); return 'pending_llm'; }
+  let cmd: EmailCommand;
+  try {
+    const r = await ctx.llm.structured<EmailCommand>({
+      system: EMAIL_SYSTEM, toolName: 'interpret_email', schema: EmailCommandSchema,
+      user: `Current active policy keys and values are managed server-side. Interpret this e-mail.\nFrom: ${e.from_addr}\nSubject: ${e.subject}\n\n<email>\n${String(e.body).slice(0, 6000)}\n</email>`,
+    });
+    cmd = r.data;
+    const c = llmCost(r.usage);
+    await recordCost(ctx.db, { mode: ctx.mode, at: ctx.now(), category: 'llm', provider: r.model, quantity: r.usage.input_tokens + r.usage.output_tokens, unit: 'tokens', amount: c.amount, basis: c.basis, ref: `email:${e.id}` });
+  } catch (err) {
+    await recordError(ctx.db, ctx.mode, 'email.interpret', err, { email: e.id }, 'warn');
+    await finish('pending_llm', 'unclassified', { error: String((err as Error).message).slice(0, 200) });
+    return 'pending_llm';
+  }
+  if (!cmd.is_policy_change) {
+    await finish('processed', 'not_a_command', { summary: cmd.summary });
+    return 'ignored';
+  }
+  const active = await getActivePolicy(ctx.db, ctx.mode);
+  const conflicts = [...cmd.conflicts_with_fixed_rules];
+  if (FORBIDDEN.test(`${e.subject}\n${e.body}`)) conflicts.push('The e-mail refers to live trading, real money, margin or leverage, which are prohibited.');
+  if (conflicts.length) {
+    await finish('rejected', 'policy_change_conflict', { conflicts, active_version: active.version });
+    await reply(ctx, e, 'policy-reject', subj, `Your instruction was NOT applied (active policy v${active.version} unchanged).\n\nIt conflicts with fixed pilot rules (paper trading only · max ${FIXED_RULES.MAX_STOCK_PCT}% in one stock · max ${FIXED_RULES.MAX_HOLD_TRADING_DAYS} trading-day holds · cash never negative):\n- ${conflicts.join('\n- ')}`);
+    return 'rejected';
+  }
+  if (cmd.ambiguity) {
+    await finish('rejected', 'policy_change_ambiguous', { ambiguity: cmd.ambiguity, active_version: active.version });
+    await reply(ctx, e, 'policy-reject', subj, `Your instruction was ambiguous, so no change was made (active policy v${active.version} unchanged).\n\nQuestion: ${cmd.ambiguity}\nPlease reply with explicit values (e.g. "set min_score to 0.7").`);
+    return 'rejected';
+  }
+  const res = applyPatch(active.config, cmd.patch);
+  if (!res.ok) {
+    await finish('rejected', 'policy_change_invalid', { errors: res.errors, active_version: active.version });
+    await reply(ctx, e, 'policy-reject', subj, `Your instruction was NOT applied (active policy v${active.version} unchanged).\nReasons:\n- ${res.errors.join('\n- ')}`);
+    return 'rejected';
+  }
+  const version = await publishPolicy(ctx.db, res.policy, { mode: ctx.mode, source: 'email', requestedBy: e.from_addr, emailId: e.id, note: cmd.summary, now: ctx.now() });
+  await finish('applied', 'policy_change', { summary: cmd.summary, changed: res.changed }, version);
+  await audit(ctx.db, ctx.mode, e.from_addr, 'policy.published', 'policy', String(version), { changed: res.changed, email: e.id });
+  await reply(ctx, e, 'policy-confirm', subj, `Applied. Policy v${version} is now active (effective immediately for all FUTURE decisions; earlier trades keep the version they were executed under).\n\nChanged: ${res.changed.join(', ')}\nSummary: ${cmd.summary}`);
+  return 'applied';
+}

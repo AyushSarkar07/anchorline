@@ -1,0 +1,10 @@
+test-screenshots
+.impeccable
+.data
+tests
+docs
+Dockerfile.worker
+.env.local
+.playwright-cli
+.env.vercel.local
+.access-codes.local.txt
