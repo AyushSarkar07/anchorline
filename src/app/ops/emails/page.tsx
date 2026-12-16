@@ -6,7 +6,7 @@ import { getActivePolicy, POLICY_KEYS } from '@/lib/policy';
 export const dynamic = 'force-dynamic';
 
 export default async function Emails() {
-  const { session, mode } = await requireRole('karthik');
+  const { session, mode } = await requireRole('karthik', 'auditor');
   const db = await getDb();
   const [inbox, outbox, versions] = await Promise.all([
     db.query<any>(`SELECT * FROM emails_in WHERE mode=$1 ORDER BY received_at DESC LIMIT 50`, [mode]),

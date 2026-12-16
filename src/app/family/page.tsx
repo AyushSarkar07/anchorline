@@ -9,9 +9,9 @@ export const dynamic = 'force-dynamic';
 
 /** A family representative can only ever see the family bound to their session — there is no id in the URL to tamper with. */
 export default async function FamilyPage() {
-  const { session, mode } = await requireRole('family', 'viewer');
+  const { session, mode } = await requireRole('family', 'viewer', 'auditor');
   const db = await getDb();
-  const v = await familyViewForSession(db, mode, session.role === 'viewer' ? { role: 'family', family: VIEWER_SAMPLE_FAMILY } : session, FIXED_RULES.STARTING_CAPITAL);
+  const v = await familyViewForSession(db, mode, session.role === 'viewer' || session.role === 'auditor' ? { role: 'family', family: VIEWER_SAMPLE_FAMILY } : session, FIXED_RULES.STARTING_CAPITAL);
   const alloc = await validateAllocations(db);
   return (
     <>

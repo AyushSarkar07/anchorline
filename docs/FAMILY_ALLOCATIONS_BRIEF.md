@@ -1,5 +1,8 @@
 # Family allocations: what they are and what to send
 
+## Pasting from a spreadsheet
+In `/ops/families` paste one family per line (name and percentage, or family id, name and percentage; tab, comma or semicolon separated). **Fill the table** loads the rows and reports any bad line; nothing is saved until the total is exactly 100.0000% and you press Save.
+
 ## The situation in one paragraph
 Anchorline Capital manages the savings of **14 client families** in one pooled portfolio. The assignment says each family's representative should see **only their own family's share**. To show a family "its share", the system needs one number per family: **what percentage of the pooled portfolio that family owns.** The assignment did **not** supply those 14 numbers. So the system shows an **equal split (1/14 = 7.1429% each) labelled "illustrative"** on every family dashboard. That is honest, safe and good enough to demonstrate the feature. It is not real data.
 

@@ -43,6 +43,9 @@ npm run once                      # run one scheduler tick and exit (debugging)
 ## Reviewer view
 With `PUBLIC_REVIEW=1`, `/review` starts a no-login, read-only session (overview, ledger, portfolio, sources, risk, costs, owner view, one sample family). E-mail contents, the audit trail and the allocation editor are never exposed to it. Access rules live in one table, `src/lib/access.ts`, shared by the edge proxy and its tests.
 
+## Assessor view
+`AUDITOR_CODE` creates a read-only `auditor` role: everything Karthik can read, including e-mails and the audit trail, and nothing he can change. Karthik's code is never shared.
+
 ## Fixed rules (code constants — cannot be changed by e-mail, API or config)
 
 * Paper trading only. Max **10 %** of equity in any one stock (checked on market value). Every position sold within **3 trading days**. Cash never negative, no margin.

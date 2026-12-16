@@ -31,6 +31,8 @@
 ## Reviewer access (no login)
 `https://anchorline-beryl.vercel.app/review` opens a **read-only** session for assessors with no access code. It shows the overview, Decision Ledger, portfolio, source intelligence, risk monitor, operating costs, the owner view and one clearly-labelled sample family. It never shows e-mail contents, the audit trail or the allocation editor, and it cannot change anything. Turn it off by deleting the `PUBLIC_REVIEW` variable in Vercel and redeploying.
 
+**Assessor audit view (code).** For assessors who want e-mail contents and the audit trail, give them the *assessor* code, never Karthik's. Sign in at `/login` with the view "Assessor, read-only audit view". It reads everything Karthik reads and changes nothing. The code is `AUDITOR_CODE` (Vercel production env). Your private notes with the code are in `submission-notes.local.md` (git-ignored).
+
 ## E. Things to say honestly if asked
 - Sessions 14 and 15 Dec happened before the system existed; they are disclosed, not backfilled.
 - The 20-trade target depends on how many qualifying events occur in the remaining sessions; the system never forces trades.

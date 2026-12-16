@@ -7,7 +7,7 @@ import { PRIOR_STRENGTH } from '@/lib/reliability';
 export const dynamic = 'force-dynamic';
 
 export default async function Sources() {
-  const { session, mode } = await requireRole('karthik', 'viewer');
+  const { session, mode } = await requireRole('karthik', 'viewer', 'auditor');
   const db = await getDb();
   const rows = await sourceTable(db, mode);
   const hist = await db.query<any>(`SELECT h.*, s.name FROM source_score_history h JOIN sources s ON s.id=h.source_id WHERE h.mode=$1 ORDER BY h.at DESC, h.id DESC LIMIT 30`, [mode]);

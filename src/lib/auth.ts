@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Mode } from './types';
 
-export type Role = 'karthik' | 'anand' | 'family' | 'viewer';
+export type Role = 'karthik' | 'anand' | 'family' | 'viewer' | 'auditor';
 export const publicReviewEnabled = () => process.env.PUBLIC_REVIEW === '1';
 export interface Session { role: Role; family?: string; demoOnly: boolean; exp: number }
 
@@ -17,6 +17,7 @@ export function authConfig() {
   const hasSecret = secret().length >= 16;
   const codes: { role: Role; family?: string; code: string }[] = [];
   if (e.KARTHIK_CODE) codes.push({ role: 'karthik', code: e.KARTHIK_CODE });
+  if (e.AUDITOR_CODE) codes.push({ role: 'auditor', code: e.AUDITOR_CODE });
   if (e.ANAND_CODE) codes.push({ role: 'anand', code: e.ANAND_CODE });
   for (const pair of (e.FAMILY_CODES ?? '').split(',').map(s => s.trim()).filter(Boolean)) { const [fam, code] = pair.split(':'); if (fam && code) codes.push({ role: 'family', family: fam, code }); }
   return { hasSecret, codes, demoAccess: e.DEMO_ACCESS === '1' };
@@ -53,4 +54,4 @@ export async function requireRole(...allow: Role[]): Promise<{ session: Session;
   if (!allow.includes(session.role)) redirect(homeFor(session.role));
   return { session, mode: await getMode(session) };
 }
-export const homeFor = (r: Role) => (r === 'karthik' || r === 'viewer' ? '/ops' : r === 'anand' ? '/owner' : '/family');
+export const homeFor = (r: Role) => (r === 'karthik' || r === 'viewer' || r === 'auditor' ? '/ops' : r === 'anand' ? '/owner' : '/family');

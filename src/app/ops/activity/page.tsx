@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const summarise = (d: any) => { if (!d || typeof d !== 'object') return 'n/a'; const s = Object.entries(d).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(' · '); return s.length > 180 ? s.slice(0, 180) + '…' : s || 'n/a'; };
 
 export default async function Activity() {
-  const { session, mode } = await requireRole('karthik');
+  const { session, mode } = await requireRole('karthik', 'auditor');
   const db = await getDb(); const now = new Date();
   const like = mode === 'demo' ? `slot LIKE 'demo-%'` : `slot NOT LIKE 'demo-%'`;
   const alloc = await allocationHistory(db, 30);

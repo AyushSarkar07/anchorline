@@ -9,7 +9,7 @@ import { validateAllocations } from '@/lib/families';
 export const dynamic = 'force-dynamic';
 
 export default async function Risk() {
-  const { session, mode } = await requireRole('karthik', 'viewer');
+  const { session, mode } = await requireRole('karthik', 'viewer', 'auditor');
   const db = await getDb(); const now = new Date();
   const [pf, open, pol, jobs, alloc] = await Promise.all([portfolioSummary(db, mode), openPositionsLive(db, mode), getActivePolicy(db, mode).catch(() => null), jobStatus(db, mode), validateAllocations(db)]);
   const blocked = await db.query<any>(`SELECT o.id, o.ticker, o.created_at, o.risk_result, e.headline FROM opportunities o JOIN news_events e ON e.id=o.event_id WHERE o.mode=$1 AND o.risk_result IS NOT NULL AND (o.risk_result ->> 'approved') = 'false' ORDER BY o.created_at DESC LIMIT 20`, [mode]);

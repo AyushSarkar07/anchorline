@@ -11,7 +11,7 @@ const BASIS: Record<string, [string, 'ok' | 'mid' | 'bad' | 'info']> = {
 };
 
 export default async function Costs() {
-  const { session, mode } = await requireRole('karthik', 'viewer');
+  const { session, mode } = await requireRole('karthik', 'viewer', 'auditor');
   const db = await getDb();
   const cs = await costSummary(db, mode, 5);
   const days = [...new Set(cs.byDay.map((r: any) => String(r.day instanceof Date ? r.day.toISOString().slice(0, 10) : r.day).slice(0, 10)))];

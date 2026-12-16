@@ -121,3 +121,21 @@ describe('family dashboards: isolation and reconciliation', () => {
     expect((await getFamilies(e.ctx.db))[0].share).toEqual(frac(2, 14));
   });
 });
+
+import { parsePasted } from '@/components/FamilyAllocForm';
+describe('paste-from-spreadsheet parser', () => {
+  const ids = FAMILY_IDS;
+  it('fills rows in order from "name, percent" lines and keeps names with commas', () => {
+    const r = parsePasted('Sharma family\t9.5\n"Iyer, Rao"; 6.25%\n', ids);
+    expect(r.pcts[0]).toBe('9.5'); expect(r.names[0]).toBe('Sharma family'); expect(r.pcts[1]).toBe('6.25'); expect(r.names[1]).toBe('"Iyer, Rao"'); expect(r.problems.join(' ')).toMatch(/Only 2 of 14/);
+  });
+  it('honours an explicit family id and rejects an unknown one', () => {
+    const r = parsePasted('fam-07, Nair family, 3\nfam-99, X, 1', ids);
+    expect(r.pcts[6]).toBe('3'); expect(r.names[6]).toBe('Nair family'); expect(r.problems.join(' ')).toMatch(/unknown family id/);
+  });
+  it('flags bad percentages and too many lines without filling them', () => {
+    const r = parsePasted('A, abc\nB, -4\nC, 101.00001', ids);
+    expect(r.pcts.slice(0, 3)).toEqual(['', '', '']); expect(r.problems.filter(p => /not a percentage/.test(p))).toHaveLength(3);
+    expect(parsePasted(Array.from({ length: 15 }, (_, i) => `N${i}, 1`).join('\n'), ids).problems.join(' ')).toMatch(/15 lines/);
+  });
+});
