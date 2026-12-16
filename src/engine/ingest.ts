@@ -16,7 +16,7 @@ export async function runIngest(ctx: AppContext, policy: Policy, lookbackHours =
     let items: RawNewsItem[] = [];
     try {
       items = await src.fetch(since);
-      await recordCost(ctx.db, { mode: ctx.mode, at: now, category: 'news_calls', provider: src.name, quantity: 1, unit: 'request', basis: 'unverified', ref: `${src.id}:${now.toISOString()}` });
+      await recordCost(ctx.db, { mode: ctx.mode, at: now, category: 'news_calls', provider: src.name, quantity: 1, unit: 'request', ...(process.env.NEWS_DATA_DAILY_USD === '0' ? { unit_price: 0, basis: 'estimated' as const } : { basis: 'unverified' as const }), ref: `${src.id}:${now.toISOString()}` });
     } catch (e) {
       sum.per_source[src.id] = { fetched: 0, error: (e instanceof Error ? e.message : String(e)).slice(0, 200) };
       await recordError(ctx.db, ctx.mode, `news:${src.id}`, e, undefined, 'warn');

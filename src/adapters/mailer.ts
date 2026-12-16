@@ -19,7 +19,7 @@ export function mailConfigFromEnv(env = process.env): MailConfig | null {
 
 export class SmtpImapMailer implements Mailer {
   private tx;
-  private uidByMessageId = new Map<string, number>();
+  private uidByMessageId = new Map<string, { uid: number; box: string }>();
   constructor(private cfg: MailConfig) {
     this.tx = nodemailer.createTransport({ host: cfg.smtp.host, port: cfg.smtp.port, secure: cfg.smtp.secure ?? cfg.smtp.port === 465, auth: { user: cfg.smtp.user, pass: cfg.smtp.pass }, connectionTimeout: 15_000, socketTimeout: 30_000 });
   }
@@ -30,34 +30,43 @@ export class SmtpImapMailer implements Mailer {
   private client() {
     return new ImapFlow({ host: this.cfg.imap.host, port: this.cfg.imap.port, secure: this.cfg.imap.secure ?? true, auth: { user: this.cfg.imap.user, pass: this.cfg.imap.pass }, logger: false });
   }
-  async fetchUnseen(opts: { from?: string[] } = {}): Promise<InboundMail[]> {
+  async fetchUnseen(opts: { from?: string[]; knownIds?: Set<string> } = {}): Promise<InboundMail[]> {
     const c = this.client();
     await c.connect();
     const out: InboundMail[] = [];
     try {
-      const lock = await c.getMailboxLock('INBOX');
-      try {
-        const from = (opts.from ?? []).filter(Boolean);
-        const query: any = from.length === 0 ? { seen: false } : from.length === 1 ? { seen: false, from: from[0] } : { seen: false, or: from.map(f => ({ from: f })) };
-        const uids = (await c.search(query, { uid: true })) || [];
-        for (const uid of uids.slice(-50)) {
-          const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
-          if (!msg || !msg.source) continue;
-          const p = await simpleParser(msg.source);
-          const messageId = p.messageId || `<noid-${uid}@${this.cfg.imap.host}>`;
-          this.uidByMessageId.set(messageId, uid);
-          const from = p.from?.value?.[0]?.address ?? '';
-          const auth = p.headers.get('authentication-results');
-          out.push({ messageId, inReplyTo: typeof p.inReplyTo === 'string' ? p.inReplyTo : undefined, from, subject: p.subject ?? '', text: (p.text ?? '').slice(0, 20_000), date: p.date ?? new Date(), authResults: auth ? String(typeof auth === 'object' && 'text' in (auth as any) ? (auth as any).text : auth) : undefined });
-        }
-      } finally { lock.release(); }
+      // A person opening the mail on a phone marks it Seen, and a relayed message can land in Spam, so look at the last few
+      // days in the inbox AND the junk folder, not just unseen mail. Message-IDs already recorded are skipped without
+      // downloading the body, which keeps this cheap on every tick.
+      const boxes = ['INBOX']; const junk = (await c.list().catch(() => [])).find(b => b.specialUse === '\\Junk'); if (junk) boxes.push(junk.path);
+      const since = new Date(Date.now() - 3 * 86_400_000); const from = (opts.from ?? []).filter(Boolean);
+      for (const box of boxes) {
+        const lock = await c.getMailboxLock(box);
+        try {
+          const query: any = from.length === 0 ? { since } : from.length === 1 ? { since, from: from[0] } : { since, or: from.map(f => ({ from: f })) };
+          const uids = (await c.search(query, { uid: true })) || [];
+          for (const uid of uids.slice(-50)) {
+            const head = await c.fetchOne(String(uid), { envelope: true }, { uid: true });
+            const known = head && head.envelope?.messageId; if (known && opts.knownIds?.has(known)) continue;
+            const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
+            if (!msg || !msg.source) continue;
+            const p = await simpleParser(msg.source);
+            const messageId = p.messageId || `<noid-${uid}@${this.cfg.imap.host}>`;
+            if (opts.knownIds?.has(messageId)) continue;
+            this.uidByMessageId.set(messageId, { uid, box });
+            const sender = p.from?.value?.[0]?.address ?? '';
+            const auth = p.headers.get('authentication-results');
+            out.push({ messageId, inReplyTo: typeof p.inReplyTo === 'string' ? p.inReplyTo : undefined, from: sender, subject: p.subject ?? '', text: (p.text ?? '').slice(0, 20_000), date: p.date ?? new Date(), authResults: typeof auth === 'string' ? auth : auth ? JSON.stringify(auth) : undefined });
+          }
+        } finally { lock.release(); }
+      }
     } finally { await c.logout().catch(() => {}); }
     return out;
   }
   async markSeen(messageId: string) {
-    const uid = this.uidByMessageId.get(messageId);
-    if (!uid) return;
+    const hit = this.uidByMessageId.get(messageId);
+    if (!hit) return;
     const c = this.client(); await c.connect();
-    try { const lock = await c.getMailboxLock('INBOX'); try { await c.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true }); } finally { lock.release(); } } finally { await c.logout().catch(() => {}); }
+    try { const lock = await c.getMailboxLock(hit.box); try { await c.messageFlagsAdd(String(hit.uid), ['\\Seen'], { uid: true }); } finally { lock.release(); } } finally { await c.logout().catch(() => {}); }
   }
 }

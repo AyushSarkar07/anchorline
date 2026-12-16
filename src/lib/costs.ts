@@ -29,9 +29,9 @@ export function fixedDailyCosts(env = process.env) {
     rows.push({ category, provider, amount: v !== undefined && v !== '' ? Number(v) : null, basis: v !== undefined && v !== '' ? 'estimated' : 'not_configured', note });
   };
   add('hosting', 'Dashboard + worker hosting', 'HOSTING_DAILY_USD', 'Set HOSTING_DAILY_USD (plan price ÷ 30)');
-  add('database', 'Postgres (Supabase)', 'DATABASE_DAILY_USD', 'Set DATABASE_DAILY_USD');
+  add('database', 'Postgres (Neon)', 'DATABASE_DAILY_USD', 'Set DATABASE_DAILY_USD');
   add('news_data', 'News & market data (Alpaca free tier / SEC / RSS)', 'NEWS_DATA_DAILY_USD', 'Set NEWS_DATA_DAILY_USD (0 if all free tiers)');
-  add('email', 'SMTP / mailbox', 'EMAIL_DAILY_USD', 'Set EMAIL_DAILY_USD');
+  add('email', 'Mailbox (Gmail SMTP and IMAP)', 'EMAIL_DAILY_USD', 'Set EMAIL_DAILY_USD');
   return rows;
 }
 

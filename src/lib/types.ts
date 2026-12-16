@@ -51,7 +51,8 @@ export interface InboundMail { messageId: string; inReplyTo?: string; from: stri
 export interface Mailer {
   send(m: { to: string; subject: string; text: string; html?: string; inReplyTo?: string }): Promise<{ messageId: string }>;
   /** `from` limits the read to messages sent by those addresses, so unrelated mail in a shared inbox is never copied. */
-  fetchUnseen(opts?: { from?: string[] }): Promise<InboundMail[]>;
+  /** Recent mail from the given senders (seen or not, inbox or spam), skipping Message-IDs already recorded. */
+  fetchUnseen(opts?: { from?: string[]; knownIds?: Set<string> }): Promise<InboundMail[]>;
   markSeen?(messageId: string): Promise<void>;
 }
 

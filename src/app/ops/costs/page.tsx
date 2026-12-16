@@ -35,12 +35,15 @@ export default async function Costs() {
         <Stat label="Cost per analysed event" note={`${cs.analysed_events} events analysed`}>{perEvent != null ? <Usd v={perEvent} d={4} /> : <span className="muted" style={{ fontSize: 16 }}>Not available: none analysed</span>}</Stat>
       </div>
       <p className="muted">Estimated cost at end of the 5-session pilot (known-cost run-rate × 5 days): {estEnd != null ? <b><Usd v={estEnd} d={2} /></b> : <b>Estimate unavailable</b>} {cs.unknown_rows ? 'This excludes unconfigured categories.' : ''}</p>
+      {fixedDailyCosts().every(r => r.amount === 0) && process.env.LLM_PRICE_IN_PER_MTOK === '0' && process.env.LLM_PRICE_OUT_PER_MTOK === '0' && (
+        <p className="muted">Every service in this pilot runs on a free plan (Vercel Hobby, Neon free, Gmail, the Alpaca paper API, SEC and RSS feeds, and the Gemini free tier), so each price is configured as $0.00. Model tokens and call counts are still recorded for every analysis. If a plan is ever paid, set its price in the environment and the totals follow.</p>
+      )}
       <h2>Daily cost by category</h2>
       <Table head={['Day (ET)', 'Category', 'Basis', 'Amount (USD)', 'Usage', 'Records']} right={[3, 4, 5]} empty="No cost records yet. LLM token usage is recorded per analysis; fixed daily costs are added by the hourly cost job."
         rows={cs.byDay.map((r: any) => [String(r.day instanceof Date ? r.day.toISOString().slice(0, 10) : r.day).slice(0, 10), r.category.replace(/_/g, ' '), <Pill key="a" kind={BASIS[r.basis]?.[1] ?? 'info'}>{BASIS[r.basis]?.[0] ?? r.basis}</Pill>, r.amount == null ? <span key="b" className="bad neg">Not configured</span> : <Usd key="b" v={Number(r.amount)} d={4} />, r.qty != null ? <span className="num" key="c">{Number(r.qty).toLocaleString()}{r.category === 'llm' ? ' tokens' : ''}</span> : 'n/a', <span key="d" className="num">{r.n}</span>])} />
       <h2>Configure missing costs</h2>
       <Table head={['Category', 'Provider', 'Environment variable', 'Status']} empty="" rows={[
-        ['llm', 'Anthropic API', 'LLM_PRICE_IN_PER_MTOK, LLM_PRICE_OUT_PER_MTOK', process.env.LLM_PRICE_IN_PER_MTOK ? <Pill key="a" kind="mid">estimated</Pill> : <Pill key="a" kind="bad">not configured</Pill>],
+        ['llm', 'Language model API (Gemini)', 'LLM_PRICE_IN_PER_MTOK, LLM_PRICE_OUT_PER_MTOK', process.env.LLM_PRICE_IN_PER_MTOK ? <Pill key="a" kind="mid">estimated</Pill> : <Pill key="a" kind="bad">not configured</Pill>],
         ...fixedDailyCosts().map(r => [r.category, r.provider, r.note.replace('Set ', '').replace(/ \(.*\)/, ''), r.basis === 'estimated' ? <Pill key="b" kind="mid">estimated</Pill> : <Pill key="b" kind="bad">not configured</Pill>]),
       ]} />
     </OpsShell>

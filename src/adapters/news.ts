@@ -93,8 +93,8 @@ export function buildSources(opts: { broker: Broker | null; userAgent: string; s
   if (opts.broker) s.push(alpacaNewsSource(opts.broker, opts.getSymbols));
   s.push(secEdgarSource(opts.secUserAgent));
   s.push(rssSource({ id: 'prnewswire', name: 'PR Newswire', url: 'https://www.prnewswire.com/rss/news-releases-list.rss', kind: 'wire', baseTrust: 0.55, userAgent: opts.userAgent }));
-  s.push(rssSource({ id: 'globenewswire', name: 'GlobeNewswire', url: 'https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire%20-%20News%20about%20Public%20Companies', kind: 'wire', baseTrust: 0.55, userAgent: opts.userAgent }));
-  s.push(rssSource({ id: 'fed_press', name: 'Federal Reserve — press releases', url: 'https://www.federalreserve.gov/feeds/press_all.xml', kind: 'macro', baseTrust: 0.9, userAgent: opts.userAgent, macro: true }));
-  s.push(rssSource({ id: 'bls_latest', name: 'US BLS — latest releases', url: 'https://www.bls.gov/feed/bls_latest.rss', kind: 'macro', baseTrust: 0.9, userAgent: opts.userAgent, macro: true }));
+  // GlobeNewswire answers every automated client with HTTP 403, so it is not polled. PR Newswire and Alpaca news carry the same wire stories.
+  s.push(rssSource({ id: 'fed_press', name: 'Federal Reserve — press releases', url: 'https://www.federalreserve.gov/feeds/press_all.xml', kind: 'macro', baseTrust: 0.9, userAgent: opts.secUserAgent ?? opts.userAgent, macro: true }));
+  s.push(rssSource({ id: 'bls_latest', name: 'US BLS — latest releases', url: 'https://www.bls.gov/feed/bls_latest.rss', kind: 'macro', baseTrust: 0.9, userAgent: opts.secUserAgent ?? opts.userAgent, macro: true }));
   return s;
 }
