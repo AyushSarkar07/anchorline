@@ -5,7 +5,7 @@ import { Table, Status, Time, Usd, Pct } from '@/components/ui';
 export const dynamic = 'force-dynamic';
 
 export default async function Ledger({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
-  const { session, mode } = await requireRole('karthik');
+  const { session, mode } = await requireRole('karthik', 'viewer');
   const { d } = await searchParams; const filter = ['TRADE', 'WATCH', 'REJECT'].includes(d ?? '') ? d! : null;
   const db = await getDb();
   const rows = await db.query<any>(

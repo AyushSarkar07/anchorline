@@ -7,7 +7,7 @@ import { holdingRemaining } from '@/lib/metrics';
 export const dynamic = 'force-dynamic';
 
 export default async function LedgerEntry({ params }: { params: Promise<{ id: string }> }) {
-  const { session, mode } = await requireRole('karthik');
+  const { session, mode } = await requireRole('karthik', 'viewer');
   const { id } = await params; const db = await getDb();
   const o = await db.one<any>(`SELECT * FROM opportunities WHERE id=$1 AND mode=$2`, [id, mode]); if (!o) notFound();
   const [ev, an, tr] = await Promise.all([

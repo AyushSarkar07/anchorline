@@ -30,11 +30,12 @@ export async function OpsShell({ path, mode, session, title, sub, children }: { 
         <aside className="side">
           <div className="brand"><span className="anchor">⚓</span>ANCHORLINE</div>
           <div className="tag">The Signal Ledger</div>
-          <nav className="nav" aria-label="Main">{NAV.map(([href, label]) => { const on = path === href || (href !== '/ops' && path.startsWith(href)); return <a key={href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>{label}</a>; })}</nav>
+          <nav className="nav" aria-label="Main">{NAV.filter(([href]) => session.role !== 'viewer' || !['/ops/emails', '/ops/activity'].includes(href)).map(([href, label]) => { const on = path === href || (href !== '/ops' && path.startsWith(href)); return <a key={href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>{label}</a>; })}</nav>
           <div className="foot">
             <div>Environment: <b>{mode === 'demo' ? 'DEMO replay' : 'LIVE pilot'}</b></div>
             {!session.demoOnly && process.env.DEMO_ACCESS === '1' && <div><a href={`/mode?set=${mode === 'demo' ? 'live' : 'demo'}&next=${path}`}>Switch to {mode === 'demo' ? 'LIVE pilot' : 'DEMO replay'}</a></div>}
-            <div><a href="/owner">Owner view</a> · <a href="/logout">Sign out</a></div>
+            {session.role === 'viewer' && <div>Read-only public view</div>}
+            <div><a href="/owner">Owner view</a> · <a href="/family">Family view</a> · <a href="/logout">{session.role === 'viewer' ? 'Exit view' : 'Sign out'}</a></div>
           </div>
         </aside>
         <main className="main" id="main">

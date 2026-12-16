@@ -28,6 +28,9 @@
 - [ ] Demo video (use docs/DEMO_SCRIPT.md)
 - [ ] Claude conversation history is required for MRS #4 (separate assessment, 23 Dec) — not for this build unless the brief says so; check the brief PDF.
 
+## Reviewer access (no login)
+`https://anchorline-beryl.vercel.app/review` opens a **read-only** session for assessors with no access code. It shows the overview, Decision Ledger, portfolio, source intelligence, risk monitor, operating costs, the owner view and one clearly-labelled sample family. It never shows e-mail contents, the audit trail or the allocation editor, and it cannot change anything. Turn it off by deleting the `PUBLIC_REVIEW` variable in Vercel and redeploying.
+
 ## E. Things to say honestly if asked
 - Sessions 14 and 15 Dec happened before the system existed; they are disclosed, not backfilled.
 - The 20-trade target depends on how many qualifying events occur in the remaining sessions; the system never forces trades.

@@ -4,13 +4,14 @@ import { DemoBanner, DemoTag } from '@/components/Shell';
 import { Stat, Usd, Pct, LineChart, Table, Status, Time, Pill, Bar } from '@/components/ui';
 import { familyViewForSession, validateAllocations } from '@/lib/families';
 import { FIXED_RULES } from '@/lib/policy';
+import { VIEWER_SAMPLE_FAMILY } from '@/lib/access';
 export const dynamic = 'force-dynamic';
 
 /** A family representative can only ever see the family bound to their session — there is no id in the URL to tamper with. */
 export default async function FamilyPage() {
-  const { session, mode } = await requireRole('family');
+  const { session, mode } = await requireRole('family', 'viewer');
   const db = await getDb();
-  const v = await familyViewForSession(db, mode, session, FIXED_RULES.STARTING_CAPITAL);
+  const v = await familyViewForSession(db, mode, session.role === 'viewer' ? { role: 'family', family: VIEWER_SAMPLE_FAMILY } : session, FIXED_RULES.STARTING_CAPITAL);
   const alloc = await validateAllocations(db);
   return (
     <>

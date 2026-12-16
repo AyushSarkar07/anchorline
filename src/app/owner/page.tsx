@@ -9,7 +9,7 @@ import { defaultCalendar, fmtIST } from '@/lib/calendar';
 export const dynamic = 'force-dynamic';
 
 export default async function Owner() {
-  const { session, mode } = await requireRole('anand', 'karthik');
+  const { session, mode } = await requireRole('anand', 'karthik', 'viewer');
   const db = await getDb(); const now = new Date();
   const [pf, curve, open, jobs] = await Promise.all([portfolioSummary(db, mode), equityCurve(db, mode), openPositionsLive(db, mode), jobStatus(db, mode)]);
   const closed = await db.query<any>(`SELECT ticker, realised_pnl FROM trades WHERE mode=$1 AND status='closed'`, [mode]);

@@ -7,7 +7,7 @@ import { FIXED_RULES } from '@/lib/policy';
 export const dynamic = 'force-dynamic';
 
 export default async function Portfolio() {
-  const { session, mode } = await requireRole('karthik');
+  const { session, mode } = await requireRole('karthik', 'viewer');
   const db = await getDb(); const now = new Date();
   const [pf, curve, open, closed, all] = await Promise.all([
     portfolioSummary(db, mode), equityCurve(db, mode), openPositionsLive(db, mode),

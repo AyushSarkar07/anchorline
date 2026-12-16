@@ -9,7 +9,7 @@ import { validateAllocations } from '@/lib/families';
 export const dynamic = 'force-dynamic';
 
 export default async function Risk() {
-  const { session, mode } = await requireRole('karthik');
+  const { session, mode } = await requireRole('karthik', 'viewer');
   const db = await getDb(); const now = new Date();
   const [pf, open, pol, jobs, alloc] = await Promise.all([portfolioSummary(db, mode), openPositionsLive(db, mode), getActivePolicy(db, mode).catch(() => null), jobStatus(db, mode), validateAllocations(db)]);
   const blocked = await db.query<any>(`SELECT o.id, o.ticker, o.created_at, o.risk_result, e.headline FROM opportunities o JOIN news_events e ON e.id=o.event_id WHERE o.mode=$1 AND o.risk_result IS NOT NULL AND (o.risk_result ->> 'approved') = 'false' ORDER BY o.created_at DESC LIMIT 20`, [mode]);
@@ -25,7 +25,7 @@ export default async function Risk() {
         <Stat label="Open positions" note={`max ${pol?.config.max_open_positions ?? 'n/a'}`}><span className="num">{pf.open_positions}</span></Stat>
         <Stat label="Exit deadlines < 36h" note="mandatory exit inside window"><span className={`num ${soon.length ? 'warn' : ''}`}>{soon.length}</span></Stat>
       </div>
-      {alloc.placeholder && <div className="banner warn" role="alert"><b>Family allocations are ILLUSTRATIVE.</b> Actual client ownership percentages have not been supplied, so all 14 family dashboards show an equal 1/14 share and say so. <a href="/ops/families">Open the allocation manager</a> to enter and verify the real percentages.</div>}
+      {alloc.placeholder && <div className="banner warn" role="alert"><b>Family allocations are ILLUSTRATIVE.</b> Actual client ownership percentages have not been supplied, so all 14 family dashboards show an equal 1/14 share and say so. {session.role === 'karthik' ? <><a href="/ops/families">Open the allocation manager</a> to enter and verify the real percentages.</> : 'Real percentages are entered by Karthik.'}</div>}
       <h2>Concentration vs 10% cap</h2>
       <Table head={['Ticker', 'Market value', '% of equity', 'Headroom to 10%', '']} right={[1, 2, 3]} empty="No open positions, so no exposure."
         rows={[...open].sort((a, b) => (b.exposure_pct ?? 0) - (a.exposure_pct ?? 0)).map(t => [<b key="a">{t.ticker}</b>, <Usd key="b" v={t.market_value} />, <Pct key="c" v={t.exposure_pct} signed={false} />, <Pct key="d" v={t.exposure_pct != null ? FIXED_RULES.MAX_STOCK_PCT - t.exposure_pct : null} signed={false} />, <div key="e" style={{ width: 220 }}><Bar pct={t.exposure_pct ?? 0} cap={10} kind={(t.exposure_pct ?? 0) > 9 ? 'bad' : (t.exposure_pct ?? 0) > 7.5 ? 'warn' : 'good'} /></div>])} />
@@ -44,7 +44,7 @@ export default async function Risk() {
       <ul>
         {ints.map(i => <li key={i.key}><Pill kind={i.on ? 'ok' : 'bad'}>{i.on ? 'configured' : 'missing'}</Pill> {i.label}{!i.on && <span className="muted">: {i.fix}</span>}</li>)}
         <li><Pill kind={jobs.some(j => j.failed) ? 'mid' : 'ok'}>{jobs.reduce((s, j) => s + j.failed, 0)} failed runs</Pill> across scheduled workflows</li>
-        <li><Pill kind={alloc.ok && !alloc.placeholder ? 'ok' : 'mid'}>families</Pill> {alloc.message} <a href="/ops/families">{alloc.placeholder ? 'Enter real allocations' : 'Review allocations'}</a></li>
+        <li><Pill kind={alloc.ok && !alloc.placeholder ? 'ok' : 'mid'}>families</Pill> {alloc.message} {session.role === 'karthik' && <a href="/ops/families">{alloc.placeholder ? 'Enter real allocations' : 'Review allocations'}</a>}</li>
       </ul>
     </OpsShell>
   );

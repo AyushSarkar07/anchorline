@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Mode } from './types';
 
-export type Role = 'karthik' | 'anand' | 'family';
+export type Role = 'karthik' | 'anand' | 'family' | 'viewer';
+export const publicReviewEnabled = () => process.env.PUBLIC_REVIEW === '1';
 export interface Session { role: Role; family?: string; demoOnly: boolean; exp: number }
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString('base64url');
@@ -33,7 +34,7 @@ export function verifyCode(role: Role, code: string, family?: string): Session |
 export function encode(s: Session) { const p = b64(JSON.stringify(s)); return `${p}.${sign(p)}`; }
 export function decode(tok: string | undefined): Session | null {
   if (!tok || !secret()) return null; const [p, sig] = tok.split('.'); if (!p || !sig || !safeEq(sig, sign(p))) return null;
-  try { const s = JSON.parse(Buffer.from(p, 'base64url').toString()) as Session; return s.exp > Date.now() ? s : null; } catch { return null; }
+  try { const s = JSON.parse(Buffer.from(p, 'base64url').toString()) as Session; if (s.role === 'viewer' && process.env.PUBLIC_REVIEW !== '1') return null; return s.exp > Date.now() ? s : null; } catch { return null; }
 }
 export async function getSession(): Promise<Session | null> { return decode((await cookies()).get('al_session')?.value); }
 
@@ -49,7 +50,7 @@ export async function getMode(session: Session | null): Promise<Mode> {
 export async function requireRole(...allow: Role[]): Promise<{ session: Session; mode: Mode }> {
   const session = await getSession();
   if (!session) redirect('/login');
-  if (!allow.includes(session.role)) redirect(session.role === 'karthik' ? '/ops' : session.role === 'anand' ? '/owner' : '/family');
+  if (!allow.includes(session.role)) redirect(homeFor(session.role));
   return { session, mode: await getMode(session) };
 }
-export const homeFor = (r: Role) => (r === 'karthik' ? '/ops' : r === 'anand' ? '/owner' : '/family');
+export const homeFor = (r: Role) => (r === 'karthik' || r === 'viewer' ? '/ops' : r === 'anand' ? '/owner' : '/family');

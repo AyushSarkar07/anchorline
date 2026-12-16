@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSession, homeFor } from '@/lib/auth';
+import { getSession, homeFor, publicReviewEnabled } from '@/lib/auth';
 import { FIXED_RULES } from '@/lib/policy';
 
 const STEPS: [string, string][] = [
@@ -28,7 +28,7 @@ export default async function Home() {
           <div>
             <h1 id="h1">Every decision has a signal. Every signal has a reason.</h1>
             <p className="lede">ANCHORLINE, The Signal Ledger, is the autonomous paper-trading system built for Anchorline Capital, a family office in Coimbatore. It reads the news before the US market opens, trades only when the evidence is there, and records every step so Karthik can audit the night in the morning.</p>
-            <div className="actions"><a className="btn primary" href="/login">Sign in to the ledger</a><a className="btn line" href="#trace">See how a decision is traced</a></div>
+            <div className="actions"><a className="btn primary" href={publicReviewEnabled() ? '/review' : '/login'}>{publicReviewEnabled() ? 'Open the live dashboard (read-only)' : 'Sign in to the ledger'}</a>{publicReviewEnabled() && <a className="btn line" href="/login">Sign in</a>}<a className="btn line" href="#trace">See how a decision is traced</a></div>
           </div>
           <dl className="facts" aria-label="The pilot at a glance">
             <div><dt>Capital</dt><dd>${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} paper</dd></div>

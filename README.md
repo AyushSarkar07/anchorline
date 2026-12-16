@@ -40,6 +40,9 @@ npm run once                      # run one scheduler tick and exit (debugging)
 * **LIVE pilot** (`mode='live'`): real Alpaca paper account, real news, real LLM, real e-mail. Nothing is backfilled for sessions before the system started; the dashboards and the daily report disclose those sessions.
 * **DEMO / REPLAY** (`mode='demo'`): the *same engine* driven by a simulated broker, a rule-based stand-in for the LLM and fixture news. Every demo page carries a **Demo replay** tag beside its title and a **DEMO** watermark; demo rows are stored under `mode='demo'` (also for policy versions and e-mails) and can never be counted toward the 20 live trades.
 
+## Reviewer view
+With `PUBLIC_REVIEW=1`, `/review` starts a no-login, read-only session (overview, ledger, portfolio, sources, risk, costs, owner view, one sample family). E-mail contents, the audit trail and the allocation editor are never exposed to it. Access rules live in one table, `src/lib/access.ts`, shared by the edge proxy and its tests.
+
 ## Fixed rules (code constants — cannot be changed by e-mail, API or config)
 
 * Paper trading only. Max **10 %** of equity in any one stock (checked on market value). Every position sold within **3 trading days**. Cash never negative, no margin.
