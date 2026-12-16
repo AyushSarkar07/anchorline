@@ -1,6 +1,6 @@
 import type { AppContext } from '@/lib/types';
 import { fmtIST, fmtET, etDate } from '@/lib/calendar';
-import { costSummary, openPositionsLive, pilotSessions, portfolioSummary, tradeList, holdingRemaining } from '@/lib/metrics';
+import { costSummary, openPositionsLive, portfolioSummary, tradeList, holdingRemaining } from '@/lib/metrics';
 import { getActivePolicy } from '@/lib/policy';
 import { usd, pctf, recordError, audit } from '@/lib/util';
 import { dailyCostRollup, ensureFixedCosts } from '@/lib/costs';
@@ -13,7 +13,7 @@ export interface ReportModel { date: string; text: string; html: string; subject
 export async function buildDailyReport(ctx: AppContext, tradeDate: string): Promise<ReportModel> {
   const db = ctx.db; const mode = ctx.mode; const now = ctx.now();
   const sess = ctx.calendar.session(tradeDate);
-  const [pf, pol, open, sessions] = [await portfolioSummary(db, mode), await getActivePolicy(db, mode), await openPositionsLive(db, mode), await pilotSessions(db, mode, now, ctx.calendar)];
+  const [pf, pol, open] = [await portfolioSummary(db, mode), await getActivePolicy(db, mode), await openPositionsLive(db, mode)];
   const dayStart = new Date(now.getTime() - 24 * 3600_000);
   const events = await db.query<any>(`SELECT e.headline, e.url, e.publisher, e.published_at, e.status, e.status_note, o.decision, o.score, o.ticker, o.reasons FROM news_events e LEFT JOIN opportunities o ON o.event_id=e.id WHERE e.mode=$1 AND e.discovered_at >= $2 AND e.status <> 'duplicate' ORDER BY COALESCE(o.score,0) DESC, e.published_at DESC LIMIT 12`, [mode, dayStart]);
   const counts = await db.one<any>(`SELECT COUNT(*)::int AS events, COUNT(*) FILTER (WHERE status='duplicate')::int AS dups FROM news_events WHERE mode=$1 AND discovered_at >= $2`, [mode, dayStart]);
@@ -79,12 +79,10 @@ export async function buildDailyReport(ctx: AppContext, tradeDate: string): Prom
   ]); else p(`No broker snapshot recorded yet. Completed trades: ${pf.completed_trades} of ${pf.target_trades} target.`);
 
   h('6. System health');
-  const missed = sessions.filter(s => s.state === 'missed');
   li([
     failedJobs.length ? `Failed workflows: ${failedJobs.map((j: any) => j.job).join(', ')}` : 'All scheduled workflows that ran completed successfully.',
     errs.length ? `Recent errors: ${errs.map((e: any) => `${e.component}: ${e.message}`.slice(0, 120)).join(' | ')}` : 'No API, e-mail or execution errors in the last 24h.',
     mails.length ? `${mails.length} outbound e-mail(s) failed and will be retried.` : 'All outbound e-mails delivered.',
-    missed.length ? `DISCLOSURE: pilot session(s) ${missed.map(m => m.date).join(', ')} occurred before this system began operating; they were not backfilled and no trades were invented for them.` : 'No pilot sessions missed.',
     `Operating cost today: ${usd(costKnown, 4)} known${costUnknown.length ? `, NOT CONFIGURED / unknown: ${[...new Set(costUnknown)].join(', ')}` : ''}. Cumulative known pilot cost ${usd(cs.known_total, 4)}.`,
   ]);
   const text = L.join('\n');

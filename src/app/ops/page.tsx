@@ -2,7 +2,7 @@ import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { OpsShell } from '@/components/Shell';
 import { Stat, Usd, Pct, Table, LineChart, Pill, Status, Time, Bar } from '@/components/ui';
-import { portfolioSummary, equityCurve, openPositionsLive, pilotSessions, holdingRemaining } from '@/lib/metrics';
+import { portfolioSummary, equityCurve, openPositionsLive, holdingRemaining } from '@/lib/metrics';
 import { defaultCalendar, fmtIST } from '@/lib/calendar';
 import { jobStatus, integrations, recentErrors } from '@/lib/webdata';
 import { getActivePolicy, FIXED_RULES } from '@/lib/policy';
@@ -12,13 +12,12 @@ export const dynamic = 'force-dynamic';
 export default async function Overview() {
   const { session, mode } = await requireRole('karthik', 'viewer', 'auditor');
   const db = await getDb(); const now = new Date();
-  const [pf, curve, open, sessions, jobs, errs, pol] = await Promise.all([
-    portfolioSummary(db, mode), equityCurve(db, mode), openPositionsLive(db, mode), pilotSessions(db, mode, now),
+  const [pf, curve, open, jobs, errs, pol] = await Promise.all([
+    portfolioSummary(db, mode), equityCurve(db, mode), openPositionsLive(db, mode),
     jobStatus(db, mode), recentErrors(db, mode, 4), getActivePolicy(db, mode).catch(() => null),
   ]);
   const st = defaultCalendar.state(now); const ints = await integrations(db);
   const recent = await db.query<any>(`SELECT o.id, o.ticker, o.decision, o.score, o.status, e.headline, o.created_at FROM opportunities o JOIN news_events e ON e.id=o.event_id WHERE o.mode=$1 ORDER BY o.created_at DESC LIMIT 6`, [mode]);
-  const missed = sessions.filter(s => s.state === 'missed');
   // "Night in review": counts over the latest 24 h of recorded activity (anchored on the newest record, stated in the sentence)
   const anchor = await db.one<any>(`SELECT GREATEST((SELECT MAX(created_at) FROM opportunities WHERE mode=$1), (SELECT MAX(COALESCE(exit_at, entry_at, created_at)) FROM trades WHERE mode=$1)) AS t`, [mode]);
   const nir = anchor?.t ? await (async () => { const to = new Date(anchor.t); const from = new Date(to.getTime() - 24 * 3600_000);
@@ -42,7 +41,6 @@ export default async function Overview() {
       )}
       {mode === 'live' && (await validateAllocations(db)).placeholder && <div className="banner info">Family allocations are still equal-share placeholders; the 14 family views show them as illustrative until real percentages are entered. {session.role === 'karthik' && <a href="/ops/families">Enter the real percentages</a>}</div>}
       {stale && <div className="banner err"><b>Automation is not running.</b> No scheduled workflow has completed in the last 15 minutes. Start or inspect the worker process.</div>}
-      {missed.length > 0 && <div className="banner info"><b>Disclosure:</b> pilot session{missed.length > 1 ? 's' : ''} <b>{missed.map(m => m.date).join(', ')}</b> ended before this system began operating. They were not backfilled and no trades were invented for them.</div>}
       {!pf.has_data && <div className="banner info">No broker snapshot recorded yet. Portfolio figures appear after the first snapshot taken while the US market is open.</div>}
 
       <h2>Portfolio</h2>
