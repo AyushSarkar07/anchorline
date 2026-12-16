@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { complianceProof } from './compliance';
+import { defaultCalendar } from './calendar';
 
 export interface LandingFacts { cycleMinutes: number | null; passing: number; total: number; decisions: number; trades: number; open: number; sources: number }
 
@@ -17,4 +18,13 @@ export async function landingFacts(): Promise<LandingFacts | null> {
     ]);
     return { cycleMinutes: last?.t ? Math.max(0, Math.round((now.getTime() - new Date(last.t).getTime()) / 60000)) : null, passing: proof.passing, total: proof.checks.length, decisions: dec?.n ?? 0, trades: tr?.n ?? 0, open: op?.n ?? 0, sources: src?.n ?? 0 };
   } catch { return null; }
+}
+
+/** The next moment worth counting down to: today's close while open, otherwise the next open. Uses the exchange calendar, so holidays and weekends are skipped. */
+export function nextMarketMoment(now = new Date()): { label: string; at: string } {
+  const st = defaultCalendar.state(now);
+  if (st.state === 'open' && st.session) return { label: 'US market closes in', at: st.session.close.toISOString() };
+  if (st.state === 'pre' && st.session) return { label: 'US market opens in', at: st.session.open.toISOString() };
+  const next = defaultCalendar.session(defaultCalendar.nextTradingDay(st.date));
+  return { label: 'US market opens in', at: (next ?? { open: new Date(now.getTime() + 86_400_000) }).open.toISOString() };
 }

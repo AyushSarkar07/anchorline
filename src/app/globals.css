@@ -149,3 +149,15 @@ td a{display:inline-block;padding:5px 0}
 @media (max-width:640px){.land .index li .step{grid-template-columns:32px 1fr}}
 .topbar .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
+/* A thread that fills down the trace as you scroll, so one decision is followed from first step to last */
+.land .trace{position:relative}
+.land .trace::before,.land .trace::after{content:'';position:absolute;left:9px;top:16px;bottom:16px;width:2px;border-radius:2px;pointer-events:none}
+.land .trace::before{background:#213a60}
+.land .trace::after{background:linear-gradient(#e2c49a,#c4a06a);box-shadow:0 0 10px rgba(226,196,154,.55);transform-origin:top}
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    .land .trace::after{transform:scaleY(0);animation:thread linear both;animation-timeline:view();animation-range:entry 0% cover 65%}
+    @keyframes thread{to{transform:scaleY(1)}}
+  }
+}
+

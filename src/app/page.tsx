@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getSession, homeFor, publicReviewEnabled } from '@/lib/auth';
 import { FIXED_RULES } from '@/lib/policy';
-import { landingFacts } from '@/lib/landing';
+import { landingFacts, nextMarketMoment } from '@/lib/landing';
+import { Countdown } from '@/components/Countdown';
 
 const STEPS: [string, string][] = [
   ['News discovered', 'Filings, wires and central-bank releases are fetched, de-duplicated and stored with their original link and timestamps.'],
@@ -17,7 +18,7 @@ const STEPS: [string, string][] = [
 export default async function Home() {
   const s = await getSession();
   if (s) redirect(homeFor(s.role));
-  const f = await landingFacts();
+  const f = await landingFacts(); const nowIso = new Date().toISOString(); const mm = nextMarketMoment();
   const go = (path: string) => (publicReviewEnabled() ? `/review?next=${encodeURIComponent(path)}` : '/login');
   const INDEX: [string, string, string, string, string][] = [
     ['Decision Ledger', 'Every decision with its news, reasoning, score and risk checks.', f ? `${f.decisions} decisions` : '', '/ops/ledger', '01'],
@@ -33,6 +34,7 @@ export default async function Home() {
           <span><i className="dot" aria-hidden="true" />Live paper pilot</span>
           {f.cycleMinutes !== null && <span>Last cycle {f.cycleMinutes === 0 ? 'under a minute' : `${f.cycleMinutes} min`} ago</span>}
           <span>{f.passing} of {f.total} rules hold</span>
+          <Countdown label={mm.label} at={mm.at} serverNow={nowIso} />
           <a href="/status">System status</a>
         </div>
       )}
