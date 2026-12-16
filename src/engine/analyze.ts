@@ -12,6 +12,11 @@ export interface AnalyzeSummary { analysed: number; failed: number; skipped_no_l
 export async function runAnalysis(ctx: AppContext, policy: Policy, limit = 8): Promise<AnalyzeSummary> {
   const sum: AnalyzeSummary = { analysed: 0, failed: 0, skipped_no_llm: 0, stale: 0 };
   const now = ctx.now();
+  const cap = Number(process.env.MAX_LLM_CALLS_PER_DAY ?? 600);
+  const since = new Date(now.getTime() - 20 * 3600_000);
+  const used = (await ctx.db.one<{ n: number }>(`SELECT count(*)::int AS n FROM analyses WHERE mode=$1 AND created_at >= $2`, [ctx.mode, since]))?.n ?? 0;
+  if (used >= cap) { await recordError(ctx.db, ctx.mode, 'llm.cap', new Error(`LLM call cap reached (${used}/${cap} in 20 h); more news waits`), { used, cap }, 'warn'); return sum; }
+  limit = Math.min(limit, cap - used);
   const pending = await ctx.db.query<any>(
     `SELECT * FROM news_events WHERE mode=$1 AND status='new' ORDER BY published_at DESC LIMIT $2`, [ctx.mode, limit]);
   if (!ctx.llm) {

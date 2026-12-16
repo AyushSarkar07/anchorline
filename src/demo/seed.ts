@@ -55,7 +55,7 @@ export async function seedDemo(db: Db): Promise<{ trades: number; closed: number
   const alpaca = new FixtureSource('alpaca_news', 'Alpaca News (Benzinga)', 0.6, [], 'broker_news');
   const edgar = new FixtureSource('sec_edgar_8k', 'SEC EDGAR, Form 8-K', 0.85, [], 'regulatory');
   const wire = new FixtureSource('prnewswire', 'PR Newswire', 0.55, [], 'wire');
-  const ctx: AppContext = { db, mode: 'demo', broker, llm, mailer, sources: [alpaca, edgar, wire], calendar: new TradingCalendar(), now: () => clock.t, log: () => {}, reportTo: KARTHIK, commandSenders: [KARTHIK], maxPriceAgeSeconds: 180 };
+  const ctx: AppContext = { db, mode: 'demo', broker, llm, mailer, sources: [alpaca, edgar, wire], calendar: new TradingCalendar(), now: () => clock.t, log: () => {}, reportTo: KARTHIK, commandSenders: [KARTHIK], maxPriceAgeSeconds: 180, linkCheck: async () => ({ reachable: true, status: 200, note: 'demo fixture' }) };
   await ensureDefaultPolicy(db, clock.t, 'demo'); await syncSources(ctx); await ensureFamilies(db);
 
   const px = (m: Record<string, [number, number?]>) => { for (const [s, [p, ref]] of Object.entries(m)) { broker.setPrice(s, p); broker.referencePrices.set(s, ref ?? p * 0.997); } };

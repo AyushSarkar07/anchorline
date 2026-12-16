@@ -25,6 +25,7 @@ export default async function Risk() {
         <Stat label="Open positions" note={`max ${pol?.config.max_open_positions ?? 'n/a'}`}><span className="num">{pf.open_positions}</span></Stat>
         <Stat label="Exit deadlines < 36h" note="mandatory exit inside window"><span className={`num ${soon.length ? 'warn' : ''}`}>{soon.length}</span></Stat>
       </div>
+      {alloc.placeholder && <div className="banner warn" role="alert"><b>Family allocations are ILLUSTRATIVE.</b> Actual client ownership percentages have not been supplied, so all 14 family dashboards show an equal 1/14 share and say so. <a href="/ops/families">Open the allocation manager</a> to enter and verify the real percentages.</div>}
       <h2>Concentration vs 10% cap</h2>
       <Table head={['Ticker', 'Market value', '% of equity', 'Headroom to 10%', '']} right={[1, 2, 3]} empty="No open positions, so no exposure."
         rows={[...open].sort((a, b) => (b.exposure_pct ?? 0) - (a.exposure_pct ?? 0)).map(t => [<b key="a">{t.ticker}</b>, <Usd key="b" v={t.market_value} />, <Pct key="c" v={t.exposure_pct} signed={false} />, <Pct key="d" v={t.exposure_pct != null ? FIXED_RULES.MAX_STOCK_PCT - t.exposure_pct : null} signed={false} />, <div key="e" style={{ width: 220 }}><Bar pct={t.exposure_pct ?? 0} cap={10} kind={(t.exposure_pct ?? 0) > 9 ? 'bad' : (t.exposure_pct ?? 0) > 7.5 ? 'warn' : 'good'} /></div>])} />

@@ -60,6 +60,17 @@ async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rej
   const finish = (status: string, classification: string, result: unknown, version?: number) =>
     ctx.db.query(`UPDATE emails_in SET status=$2, classification=$3, result=$4, policy_version=$5, processed_at=$6 WHERE id=$1`, [e.id, status, classification, JSON.stringify(result), version ?? null, ctx.now()]);
   const subj = `Re: ${e.subject || '(no subject)'}`;
+  const keyword = String(e.body ?? '').split(/\r?\n/).map((l: string) => l.trim()).find((l: string) => l.length > 0)?.toUpperCase().replace(/[.!\s]+$/, '');
+  if (keyword === 'PAUSE' || keyword === 'RESUME' || keyword === 'PAUSE AND CLOSE') {
+    const act = await getActivePolicy(ctx.db, ctx.mode);
+    const patch = keyword === 'RESUME' ? { set: { trading_enabled: true, close_all_positions: false } } : keyword === 'PAUSE' ? { set: { trading_enabled: false } } : { set: { trading_enabled: false, close_all_positions: true } };
+    const r = applyPatch(act.config, patch);
+    if (!r.ok) { await finish('processed', 'kill_switch_noop', { keyword, note: 'Already in that state' }); await reply(ctx, e, 'policy-confirm', subj, `${keyword}: nothing to change, the system is already in that state (policy v${act.version}).`); return 'ignored'; }
+    const v = await publishPolicy(ctx.db, r.policy, { mode: ctx.mode, source: 'email', requestedBy: e.from_addr, emailId: e.id, note: `Kill-switch command ${keyword}`, now: ctx.now() });
+    await finish('applied', 'kill_switch', { keyword, changed: r.changed }, v); await audit(ctx.db, ctx.mode, e.from_addr, 'policy.kill_switch', 'policy', String(v), { keyword });
+    await reply(ctx, e, 'policy-confirm', subj, keyword === 'RESUME' ? `Applied. Trading is ENABLED again (policy v${v}).` : keyword === 'PAUSE' ? `Applied. New entries are PAUSED (policy v${v}). Open positions keep their normal exit rules. Send RESUME to restart.` : `Applied. New entries are PAUSED and every open position will be closed at the next market-hours tick (policy v${v}). Send RESUME to restart.`);
+    return 'applied';
+  }
   if (!ctx.llm) { await finish('pending_llm', 'unclassified', { note: 'LLM not configured; will retry' }); return 'pending_llm'; }
   let cmd: EmailCommand;
   try {

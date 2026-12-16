@@ -70,6 +70,8 @@ export interface AppContext {
   reportTo: string;
   commandSenders: string[];
   maxPriceAgeSeconds: number;
+  /** Optional override of the evidence-link check (tests, demo). */
+  linkCheck?: (url: string) => Promise<{ reachable: boolean; status: number | null; note: string }>;
 }
 
 // ---------- LLM structured outputs ----------

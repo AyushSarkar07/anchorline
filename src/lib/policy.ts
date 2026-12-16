@@ -19,6 +19,8 @@ export const FIXED_RULES = {
 /** Mutable, versioned, e-mail-changeable policy. */
 export const PolicySchema = z.object({
   trading_enabled: z.boolean().default(true),
+  /** Set by the PAUSE AND CLOSE e-mail command: every open position is exited at the next tick. */
+  close_all_positions: z.boolean().default(false),
   min_score: z.number().min(0.3).max(0.95).default(0.6),
   watch_score: z.number().min(0.1).max(0.9).default(0.42),
   min_materiality: z.number().min(0).max(1).default(0.5),

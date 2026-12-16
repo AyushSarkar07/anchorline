@@ -23,7 +23,7 @@ export async function makeEnv(opts: { start?: Date; withBroker?: boolean; withLl
   const ctx: AppContext = {
     db, mode: 'live', broker: opts.withBroker === false ? null : broker, llm: opts.withLlm === false ? null : llm, mailer: opts.withMailer === false ? null : mailer,
     sources: [src, wire], calendar: new TradingCalendar(), now: () => clock.t, log: () => {}, reportTo: 'squad_1@pg27.mesaschool.co',
-    commandSenders: ['squad_1@pg27.mesaschool.co'], maxPriceAgeSeconds: 180,
+    commandSenders: ['squad_1@pg27.mesaschool.co'], maxPriceAgeSeconds: 180, linkCheck: async () => ({ reachable: true, status: 200, note: 'stub' }),
   };
   await initialise(ctx);
   return { ctx, broker, mailer, llm, src, wire, clock };

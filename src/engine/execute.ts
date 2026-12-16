@@ -5,6 +5,7 @@ import { etDate } from '@/lib/calendar';
 import { audit, recordError, uid } from '@/lib/util';
 import { companyName } from '@/lib/universe';
 import { reconcileOrders } from './reconcile';
+import { checkEvidenceLink } from '@/lib/evidence';
 
 /** Gather the broker + DB state the risk engine needs. Any read failure becomes `null` → risk engine fails closed. */
 export async function buildRiskContext(ctx: AppContext, policy: Policy, opp: any, ev: any) {
@@ -21,6 +22,8 @@ export async function buildRiskContext(ctx: AppContext, policy: Policy, opp: any
   const pend = await ctx.db.query<{ symbol: string; qty: number; est_price: number | null }>(
     `SELECT symbol, qty, est_price FROM orders WHERE mode=$1 AND purpose='entry' AND status NOT IN ('filled','canceled','cancelled','expired','rejected','done_for_day','replaced','stopped','suspended','error')`, [ctx.mode]);
   const opened = await ctx.db.one<{ n: number }>(`SELECT count(*)::int AS n FROM trades WHERE mode=$1 AND created_at >= $2 AND status NOT IN ('rejected','cancelled')`, [ctx.mode, ctx.calendar.session(etDate(now))?.open ?? now]);
+  let reachable: boolean | null = null;
+  if (ev?.url) { try { reachable = (await (ctx.linkCheck ?? checkEvidenceLink)(ev.url)).reachable; } catch { reachable = null; } }
   const trust = await ctx.db.one<{ score: number }>('SELECT score FROM source_stats WHERE source_id=$1 AND mode=$2', [ev.source_id, ctx.mode]);
   return {
     now, policy, calendar: ctx.calendar, account, holdings,
@@ -29,7 +32,7 @@ export async function buildRiskContext(ctx: AppContext, policy: Policy, opp: any
     opened_today: opened?.n ?? 0,
     price: { value: quote?.price ?? null, as_of: quote?.as_of ?? null, tradable },
     max_price_age_seconds: ctx.maxPriceAgeSeconds,
-    evidence: { event_id: ev?.id ?? null, url: ev?.url ?? null, published_at: ev?.published_at ? new Date(ev.published_at) : null, headline: ev?.headline ?? null },
+    evidence: { event_id: ev?.id ?? null, url: ev?.url ?? null, published_at: ev?.published_at ? new Date(ev.published_at) : null, headline: ev?.headline ?? null, reachable },
     source_trust: trust?.score ?? null,
   };
 }

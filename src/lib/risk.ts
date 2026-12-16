@@ -18,7 +18,7 @@ export interface RiskContext {
   opened_today: number;
   price: { value: number | null; as_of: Date | null; tradable: boolean | null };
   max_price_age_seconds: number;
-  evidence: { event_id?: string | null; url?: string | null; published_at?: Date | null; headline?: string | null };
+  evidence: { event_id?: string | null; url?: string | null; published_at?: Date | null; headline?: string | null; reachable?: boolean | null };
   source_trust: number | null;
 }
 export interface Check { name: string; passed: boolean; detail: string }
@@ -53,6 +53,7 @@ export function checkEntry(ctx: RiskContext, symbol: string): RiskResult {
 
   const evOk = !!(ctx.evidence.event_id && ctx.evidence.url && /^https?:\/\//.test(ctx.evidence.url) && ctx.evidence.published_at && ctx.evidence.headline);
   add('news_evidence_present', evOk, evOk ? 'Event id, URL, headline and publication time recorded' : 'No traceable news evidence. A trade without a source is forbidden');
+  add('news_link_reachable', ctx.evidence.reachable === true, ctx.evidence.reachable === true ? 'The cited news page opens' : ctx.evidence.reachable === false ? 'The cited news page is not reachable, so it cannot back a trade' : 'Link check unavailable, failing closed');
   add('source_trust_minimum', ctx.source_trust !== null && ctx.source_trust >= p.min_source_trust,
     ctx.source_trust === null ? 'Source trust unknown' : `trust ${ctx.source_trust.toFixed(2)} ≥ ${p.min_source_trust}`);
 
@@ -101,16 +102,20 @@ export function exposures(equity: number, holdings: Holding[]) {
 }
 
 /** Position exit evaluation: mandatory deadline always wins. */
-export type ExitReason = 'deadline' | 'pilot_end' | 'take_profit' | 'stop_loss';
+export type ExitReason = 'deadline' | 'pilot_end' | 'take_profit' | 'stop_loss' | 'exposure_cap' | 'manual_close';
+/** A winner that drifts above this share of equity is sold in full, so the 10% hard cap also holds after entry. */
+export const EXPOSURE_EXIT_PCT = 9.5;
 export function exitDue(args: {
-  now: Date; policy: Policy; calendar: TradingCalendar; deadline_at: Date; entry_price: number; last_price: number | null;
+  now: Date; policy: Policy; calendar: TradingCalendar; deadline_at: Date; entry_price: number; last_price: number | null; exposure_pct?: number | null;
 }): { due: boolean; reason?: ExitReason; urgent: boolean; detail: string } {
-  const { now, policy, calendar, deadline_at, entry_price, last_price } = args;
+  const { now, policy, calendar, deadline_at, entry_price, last_price, exposure_pct } = args;
   const st = calendar.state(now);
   const winStart = new Date(deadline_at.getTime() - policy.exit_start_minutes_before_close * 60_000);
   // Past the deadline (e.g. worker was down): exit at the first opportunity, flagged urgent.
   if (now >= deadline_at) return { due: st.state === 'open', reason: 'deadline', urgent: true, detail: 'Deadline passed: exit as soon as the market is open' };
   if (now >= winStart && st.state === 'open') return { due: true, reason: 'deadline', urgent: false, detail: 'Inside mandatory-exit window' };
+  if (st.state === 'open' && policy.close_all_positions) return { due: true, reason: 'manual_close', urgent: false, detail: 'Close-all instruction is active' };
+  if (st.state === 'open' && exposure_pct != null && exposure_pct > EXPOSURE_EXIT_PCT) return { due: true, reason: 'exposure_cap', urgent: false, detail: `Position is ${exposure_pct.toFixed(2)}% of equity, above the ${EXPOSURE_EXIT_PCT}% guard (hard cap ${FIXED_RULES.MAX_STOCK_PCT}%)` };
   if (policy.flatten_by_pilot_end && st.state === 'open' && st.date >= FIXED_RULES.PILOT_END && st.session) {
     const flatStart = new Date(st.session.close.getTime() - policy.exit_start_minutes_before_close * 60_000);
     if (now >= flatStart) return { due: true, reason: 'pilot_end', urgent: false, detail: 'Pilot final session: closing all positions' };

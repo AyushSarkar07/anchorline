@@ -13,7 +13,8 @@
     "once": "tsx scripts/run-once.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "families:load": "tsx scripts/load-families.ts"
+    "families:load": "tsx scripts/load-families.ts",
+    "scan-secrets": "tsx scripts/scan-secrets.ts"
   },
   "engines": {
     "node": ">=20"

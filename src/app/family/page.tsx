@@ -2,7 +2,7 @@ import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { DemoBanner, DemoTag } from '@/components/Shell';
 import { Stat, Usd, Pct, LineChart, Table, Status, Time, Pill, Bar } from '@/components/ui';
-import { familyView, validateAllocations } from '@/lib/families';
+import { familyViewForSession, validateAllocations } from '@/lib/families';
 import { FIXED_RULES } from '@/lib/policy';
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function FamilyPage() {
   const { session, mode } = await requireRole('family');
   const db = await getDb();
-  const v = session.family ? await familyView(db, mode, session.family, FIXED_RULES.STARTING_CAPITAL) : null;
+  const v = await familyViewForSession(db, mode, session, FIXED_RULES.STARTING_CAPITAL);
   const alloc = await validateAllocations(db);
   return (
     <>
@@ -19,10 +19,11 @@ export default async function FamilyPage() {
         <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>{v ? v.family.name : 'Family portfolio'} <DemoTag mode={mode} /></h1><div className="sub">Your family's share of the Anchorline Capital pilot portfolio</div></div><a href="/logout">Sign out</a></div>
         {!v && <div className="banner err">No family is mapped to this access code.</div>}
         {v && (<>
-          {v.family.is_placeholder && <div className="banner demo"><b>Illustrative allocation.</b> Real family ownership percentages have not been loaded; this view uses a clearly-labelled equal-share placeholder ({v.family.allocation_pct.toFixed(2)}%).</div>}
-          {!alloc.ok && <div className="banner warn">{alloc.message}</div>}
+          {v.family.is_placeholder
+            ? <div className="banner demo" role="note"><b>ILLUSTRATIVE ALLOCATION.</b> Actual client ownership data has not been supplied. Every family is shown an equal share ({v.family.allocation_pct.toFixed(4)}% when rounded, exactly {v.family.share_label}) of the pooled portfolio so the dashboard can be demonstrated. These figures are not your family's real ownership.</div>
+            : <div className="banner info" role="note"><Pill kind="ok">VERIFIED ALLOCATION</Pill> Your family's ownership is {v.family.allocation_pct.toFixed(4)}% of the pooled portfolio (allocation version {v.family.version}).</div>}
           <div className="grid g4">
-            <Stat label="Your initial capital" note={`${v.family.allocation_pct.toFixed(2)}% of $${FIXED_RULES.STARTING_CAPITAL.toLocaleString()}`}><Usd v={v.initial_capital} d={0} /></Stat>
+            <Stat label="Your initial capital" note={`${v.family.allocation_pct.toFixed(4)}% of $${FIXED_RULES.STARTING_CAPITAL.toLocaleString()}${v.family.is_placeholder ? ' (illustrative)' : ''}`}><Usd v={v.initial_capital} d={0} /></Stat>
             <Stat label="Current value"><Usd v={v.current_value} d={0} /></Stat>
             <Stat label="Realised return" note="closed trades, your share"><Usd v={v.realised_pnl} d={0} signed /></Stat>
             <Stat label="Unrealised return" note="open positions, your share"><Usd v={v.unrealised_pnl} d={0} signed /></Stat>

@@ -9,7 +9,7 @@ const base = (over: Partial<RiskContext> = {}): RiskContext => ({
   now: NOW, policy: { ...DEFAULT_POLICY }, calendar: cal,
   account: { verified_paper: true, equity: 100_000, cash: 100_000 }, holdings: [], pending_buy_notional: 0, pending_buy_symbols: [], opened_today: 0,
   price: { value: 200, as_of: new Date(NOW.getTime() - 10_000), tradable: true }, max_price_age_seconds: 180,
-  evidence: { event_id: 'EVT-1', url: 'https://example.com/x', published_at: new Date('2026-12-16T14:45:00Z'), headline: 'h' }, source_trust: 0.7, ...over,
+  evidence: { event_id: 'EVT-1', url: 'https://example.com/x', published_at: new Date('2026-12-16T14:45:00Z'), headline: 'h', reachable: true }, source_trust: 0.7, ...over,
 });
 
 describe('risk engine — hard rules', () => {

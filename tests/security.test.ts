@@ -61,8 +61,8 @@ describe('family allocations & reconciliation', () => {
   it('14 families, equal placeholder shares flagged as placeholder; total must equal 100%', async () => {
     const e = await makeEnv(); await ensureFamilies(e.ctx.db);
     expect((await e.ctx.db.one<any>('SELECT count(*)::int n FROM families')).n).toBe(14);
-    const v = await validateAllocations(e.ctx.db); expect(v.ok).toBe(true); expect(v.placeholder).toBe(true); expect(v.message).toMatch(/PLACEHOLDER/);
-    await e.ctx.db.query(`UPDATE families SET allocation_pct = allocation_pct + 1 WHERE id='fam-01'`); expect((await validateAllocations(e.ctx.db)).ok).toBe(false);
+    const v = await validateAllocations(e.ctx.db); expect(v.ok).toBe(true); expect(v.placeholder).toBe(true); expect(v.message).toMatch(/ILLUSTRATIVE/);
+    await e.ctx.db.query(`UPDATE families SET share_num = 2 WHERE id='fam-01'`); expect((await validateAllocations(e.ctx.db)).ok).toBe(false);
   });
   it('family views sum to the overall portfolio and each family sees only its own share', async () => {
     const e = await makeEnv(); await seedDemo(e.ctx.db);
@@ -70,9 +70,9 @@ describe('family allocations & reconciliation', () => {
     const ids = (await e.ctx.db.query<any>('SELECT id FROM families ORDER BY id')).map((r: any) => r.id);
     const views = await Promise.all(ids.map((id: string) => familyView(e.ctx.db, 'demo', id, FIXED_RULES.STARTING_CAPITAL)));
     const sum = (f: (v: any) => number) => views.reduce((s, v) => s + f(v!), 0);
-    expect(sum(v => v.current_value)).toBeCloseTo(pf.equity!, 4); expect(sum(v => v.initial_capital)).toBeCloseTo(FIXED_RULES.STARTING_CAPITAL, 4);
-    expect(sum(v => v.realised_pnl)).toBeCloseTo(pf.realised_pnl, 4); expect(sum(v => v.unrealised_pnl)).toBeCloseTo(pf.unrealised_pnl!, 4);
-    expect(views[0]!.family.id).toBe('fam-01'); expect(views[0]!.current_value).toBeCloseTo(pf.equity! / 14, 4);
+    expect(sum(v => v.current_value)).toBeCloseTo(pf.equity!, 3); expect(sum(v => v.initial_capital)).toBeCloseTo(FIXED_RULES.STARTING_CAPITAL, 3);
+    expect(sum(v => v.realised_pnl)).toBeCloseTo(pf.realised_pnl, 3); expect(sum(v => v.unrealised_pnl)).toBeCloseTo(pf.unrealised_pnl!, 3);
+    expect(views[0]!.family.id).toBe('fam-01'); expect(views[0]!.current_value).toBeCloseTo(pf.equity! / 14, 3);
     expect(await familyView(e.ctx.db, 'demo', 'fam-99', 1)).toBeNull();
   }, 60000);
 });

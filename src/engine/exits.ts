@@ -17,12 +17,14 @@ export async function runExits(ctx: AppContext, policy: Policy): Promise<ExitSum
   await reconcileOrders(ctx);
   const now = ctx.now();
   const trades = await ctx.db.query<any>(`SELECT * FROM trades WHERE mode=$1 AND status IN ('open','partially_filled','closing') AND entry_qty > 0`, [ctx.mode]);
+  let equity: number | null = null; const mv = new Map<string, number>();
+  try { equity = (await ctx.broker.getAccount()).equity; for (const p of await ctx.broker.getPositions()) mv.set(p.symbol, p.market_value); } catch { /* the exposure guard needs both; exits must not depend on it */ }
   for (const t of trades) {
     sum.checked++;
     try {
       let last: number | null = null;
       try { last = (await ctx.broker.getQuote(t.ticker))?.price ?? null; } catch { /* exits must not depend on quotes */ }
-      const verdict = exitDue({ now, policy, calendar: ctx.calendar, deadline_at: new Date(t.deadline_at), entry_price: Number(t.entry_price), last_price: last });
+      const verdict = exitDue({ now, policy, calendar: ctx.calendar, deadline_at: new Date(t.deadline_at), entry_price: Number(t.entry_price), last_price: last, exposure_pct: equity && mv.has(t.ticker) ? (mv.get(t.ticker)! / equity) * 100 : null });
       if (!verdict.due) continue;
 
       const working = await ctx.db.query<any>(`SELECT * FROM orders WHERE trade_id=$1 AND status NOT IN ('filled','canceled','cancelled','expired','rejected','done_for_day','replaced','stopped','suspended','error')`, [t.id]);
