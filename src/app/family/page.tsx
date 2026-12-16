@@ -19,7 +19,7 @@ export default async function FamilyPage() {
     <>
       <DemoBanner mode={mode} />
       <><a className="skip" href="#main">Skip to content</a><main className="owner" id="main">
-        <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>{v ? v.family.name : 'Family portfolio'} <DemoTag mode={mode} /></h1><div className="sub">Your family's share of the Anchorline Capital pilot portfolio</div></div><a href="/logout">Sign out</a></div>
+        <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>{v ? v.family.name : 'Family portfolio'} <DemoTag mode={mode} /></h1><div className="sub">Your family's share of the Anchorline Capital pilot portfolio</div></div><div style={{ fontSize: 13 }}><a href="/tutorial">Tutorial</a> · <a href="/logout">Sign out</a></div></div>
         {!v && <div className="banner err">No family is mapped to this access code.</div>}
         {v && (<>
           {v.family.is_placeholder

@@ -34,14 +34,13 @@ export async function OpsShell({ path, mode, session, title, sub, children }: { 
           <div className="foot">
             {mode === 'demo' && <div>Environment: <b>DEMO replay</b></div>}
             {!session.demoOnly && process.env.DEMO_ACCESS === '1' && <div><a href={`/mode?set=${mode === 'demo' ? 'live' : 'demo'}&next=${path}`}>Switch to {mode === 'demo' ? 'live data' : 'demo replay'}</a></div>}
-            {(session.role === 'viewer' || session.role === 'auditor') && <div>Read-only</div>}
             <div><a href="/owner">Owner dashboard</a></div>
             {(session.role === 'viewer' || session.role === 'auditor') && <div><a href="/family">Family dashboard</a></div>}
             <div><a href="/logout">{session.role === 'viewer' || session.role === 'auditor' ? 'Exit' : 'Sign out'}</a></div>
           </div>
         </aside>
         <main className="main" id="main">
-          <div className="topbar"><div><h1>{title} <DemoTag mode={mode} /></h1>{sub && <div className="sub">{sub}</div>}</div><div className="actions"><span className="muted" style={{ fontSize: 12 }}>All times IST · US session 8:00 PM – 2:30 AM IST</span><RefreshButton /></div></div>
+          <div className="topbar"><div><h1>{title} <DemoTag mode={mode} /></h1>{sub && <div className="sub">{sub}</div>}</div><div className="actions"><span className="muted" style={{ fontSize: 12 }}>All times IST · US session 8:00 PM – 2:30 AM IST</span><RefreshButton /><a className="tutorial-link" href="/tutorial">Tutorial</a></div></div>
           {children}
         </main>
       </div>

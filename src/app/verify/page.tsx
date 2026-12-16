@@ -5,14 +5,14 @@ export const metadata = { title: 'How to verify a trade: ANCHORLINE' };
 export default function Verify() {
   const steps: [string, string][] = [
     ['Find the order at the broker', 'In the Alpaca paper account, open Orders and search the client order ID. Every ANCHORLINE order ID is its trade ID followed by -entry or -exit-1, for example T-1a2b3c4d5e-entry.'],
-    ['Open the same trade in the ledger', 'Open the dashboard (the read-only link on the home page works, no code needed), go to Decision Ledger, then the trade with that ID. It shows the original news link, the model’s reasoning, the seven score factors, every risk check and the fills.'],
+    ['Open the same trade in the ledger', 'Open the dashboard (the link on the home page works, no code needed), go to Decision Ledger, then the trade with that ID. It shows the original news link, the model’s reasoning, the seven score factors, every risk check and the fills.'],
     ['Open the cited news yourself', 'Each trade stores the original URL and both the publication time and the time the system discovered it. The risk engine refuses a trade whose cited page does not open.'],
     ['Compare fills and cash with Alpaca', 'The fills in the ledger come from the broker’s own order record, never from the submit call. Positions and cash on the Risk Monitor can be compared with Alpaca’s Positions and Account pages.'],
     ['Check the rule version', 'Each trade records the policy version it ran under. Rule changes arrive by e-mail from one permitted address and appear under Emails and Policy with their version.'],
   ];
   return (
     <div className="land">
-      <header className="land-nav"><a href="/" className="brand" style={{ textDecoration: 'none' }}><span className="anchor">⚓</span>ANCHORLINE</a><nav aria-label="Primary"><a href="/">Home</a><a href="/login">Sign in</a></nav></header>
+      <header className="land-nav"><a href="/" className="brand" style={{ textDecoration: 'none' }}><span className="anchor">⚓</span>ANCHORLINE</a><nav aria-label="Primary"><a href="/">Home</a><a href="/login">Sign in</a><a href="/tutorial">Tutorial</a></nav></header>
       <main id="main" className="land-sec" style={{ borderTop: 0 }}>
         <h1 style={{ fontSize: 'clamp(30px,4vw,48px)', color: '#fff', fontWeight: 500, maxWidth: '20ch' }}>How to verify a trade</h1>
         <p>This page shows no portfolio data. It explains how a reader can check any trade against records that ANCHORLINE does not control.</p>

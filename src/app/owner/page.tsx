@@ -31,7 +31,7 @@ export default async function Owner() {
     <>
       <DemoBanner mode={mode} />
       <><a className="skip" href="#main">Skip to content</a><main className="owner" id="main">
-        <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>Pilot performance <DemoTag mode={mode} /></h1><div className="sub">For Mr Anand · US market {st.state}{st.session && ` · ${fmtIST(st.session.open)} → ${fmtIST(st.session.close)}`}</div></div><div style={{ fontSize: 13 }}>{session.role === 'karthik' && <><a href="/ops">← Operations</a> · </>}<a href="/logout">Sign out</a></div></div>
+        <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>Pilot performance <DemoTag mode={mode} /></h1><div className="sub">For Mr Anand · US market {st.state}{st.session && ` · ${fmtIST(st.session.open)} → ${fmtIST(st.session.close)}`}</div></div><div style={{ fontSize: 13 }}><a href="/tutorial">Tutorial</a> · {session.role === 'karthik' && <><a href="/ops">← Operations</a> · </>}<a href="/logout">Sign out</a></div></div>
         <div className="answer">{headline}</div>
         {missingInts.length > 0 && <div className="banner warn">System setup incomplete: {missingInts.map(i => i.label).join(', ')} not yet configured. No trading is possible until it is.</div>}
         <div className="grid g4">

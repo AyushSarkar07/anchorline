@@ -39,7 +39,7 @@ export default async function Home() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="land-nav">
         <div className="brand"><span className="anchor">⚓</span>ANCHORLINE</div>
-        <nav aria-label="Primary"><a href="#trace">How a decision is traced</a><a href="#rules">Fixed rules</a><a href="#views">Who sees what</a><a href="/verify">Verify a trade</a><a href="/status">Status</a><a href="/login">Sign in</a></nav>
+        <nav aria-label="Primary"><a href="#trace">How a decision is traced</a><a href="#rules">Fixed rules</a><a href="#views">Who sees what</a><a href="/verify">Verify a trade</a><a href="/status">Status</a><a href="/tutorial">Tutorial</a><a href="/login">Sign in</a></nav>
       </header>
       <main id="main">
         <section className="land-hero" aria-labelledby="h1">
@@ -59,7 +59,7 @@ export default async function Home() {
         <p className="strip" aria-label="Sources it reads">Reads · SEC Form 8-K · Alpaca news · PR Newswire · Federal Reserve · US BLS</p>
         <section className="land-sec" id="browse" aria-labelledby="h-browse">
           <h2 id="h-browse">Browse the live dashboards</h2>
-          <p>Read-only and open to anyone. Every figure comes from the broker or the database.</p>
+          <p>Open to anyone. Every figure comes from the broker or the database.</p>
           <ol className="index">{INDEX.map(([name, desc, count, path, n]) => (
             <li key={name}><a href={go(path)}><span className="n">{n}</span><span><b>{name}</b><span className="d">{desc}</span></span><span className="c">{count}</span><span className="go" aria-hidden="true">→</span></a></li>
           ))}</ol>

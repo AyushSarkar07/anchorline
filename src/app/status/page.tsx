@@ -39,7 +39,7 @@ export default async function Status() {
   }
   return (
     <div className="land">
-      <header className="land-nav"><a href="/" className="brand" style={{ textDecoration: 'none' }}><span className="anchor">⚓</span>ANCHORLINE</a><nav aria-label="Primary"><a href="/">Home</a><a href="/verify">Verify a trade</a></nav></header>
+      <header className="land-nav"><a href="/" className="brand" style={{ textDecoration: 'none' }}><span className="anchor">⚓</span>ANCHORLINE</a><nav aria-label="Primary"><a href="/">Home</a><a href="/verify">Verify a trade</a><a href="/tutorial">Tutorial</a></nav></header>
       <main id="main" className="land-sec" style={{ borderTop: 0 }}>
         <h1 style={{ fontSize: 'clamp(30px,4vw,48px)', color: '#fff', fontWeight: 500, maxWidth: '20ch' }}>System status</h1>
         <p>Whether the system is running, and whether every fixed rule still holds. No portfolio figures or e-mail contents appear here.</p>
