@@ -20,7 +20,7 @@ describe('calendar & timezones', () => {
   it('knows holidays, weekends and early closes', () => {
     expect(cal.isTradingDay('2026-12-25')).toBe(false); expect(cal.isTradingDay('2026-12-19')).toBe(false); expect(cal.isTradingDay('2026-12-18')).toBe(true);
     expect(cal.session('2026-12-24')!.close.toISOString()).toBe('2026-12-24T18:00:00.000Z');
-    expect(cal.tradingDaysBetween(FIXED_RULES.PILOT_START, FIXED_RULES.PILOT_END)).toHaveLength(5);
+    expect(cal.tradingDaysBetween(FIXED_RULES.PILOT_START, FIXED_RULES.PILOT_END)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23']); // the weekend of 19 and 20 December is skipped
   });
   it('reports session state', () => {
     expect(cal.state(new Date('2026-12-16T14:00:00Z')).state).toBe('pre');

@@ -53,7 +53,7 @@ export default async function Home() {
           </div>
           <dl className="facts" aria-label="The pilot at a glance">
             <div><dt>Capital</dt><dd>${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} paper</dd></div>
-            <div><dt>Pilot window</dt><dd>14 – 18 December 2026</dd></div>
+            <div><dt>Pilot window</dt><dd>14 – 23 December 2026</dd></div>
             <div><dt>US session in India</dt><dd>8:00 PM – 2:30 AM IST</dd></div>
             <div><dt>Target</dt><dd>{FIXED_RULES.TARGET_COMPLETED_TRADES} completed trades, never forced</dd></div>
           </dl>
@@ -91,7 +91,7 @@ export default async function Home() {
         </section>
         <section className="land-sec" aria-labelledby="h-honest">
           <h2 id="h-honest">What is real and what is not</h2>
-          <p>The pilot runs on an Alpaca paper account from 14 to 18 December 2026 with ${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} of simulated capital. Every figure on the dashboards comes from the broker or the database. A quiet day is a valid, explained outcome, and the {FIXED_RULES.TARGET_COMPLETED_TRADES}-trade target is shown as a count and never forced.</p>
+          <p>The pilot runs on an Alpaca paper account from 14 to 23 December 2026 with ${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} of simulated capital. Every figure on the dashboards comes from the broker or the database. A quiet day is a valid, explained outcome, and the {FIXED_RULES.TARGET_COMPLETED_TRADES}-trade target is shown as a count and never forced.</p>
         </section>
       </main>
       <footer className="land-foot"><span>ANCHORLINE · The Signal Ledger</span><span>Paper trading only. No real money is traded.</span></footer>

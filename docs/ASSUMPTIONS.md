@@ -5,7 +5,7 @@ Conservative, documented assumptions (change in code/policy only where noted).
 ## Interpretation of the brief
 1. **“Sold within three trading days.”** The entry session is day 1; the position must be flat by the **close of day 3** (`entry day + 2 trading days`). Exits begin 45 min before that close (policy `exit_start_minutes_before_close`). Calendar-aware: holidays, weekends and early closes are skipped. *(Conservative reading; the alternative reading is one day more.)*
 2. **Long-only.** Alpaca paper shorting/margin adds risk the brief does not ask for. Bearish news is analysed, recorded and rejected/watched — never traded.
-3. **Pilot window** 14–18 Dec 2026 is enforced by the risk engine (`within_pilot_window`). `flatten_by_pilot_end` (default on, e-mail-changeable) closes everything in the final session so the ledger ends clean; the 3-day rule still applies regardless.
+3. **Pilot window** 14–23 Dec 2026 (the brief's 14–18 Dec, extended by the operator to 23 Dec; the weekend of 19–20 Dec has no session, so the last sessions are 21, 22 and 23 Dec) is enforced by the risk engine (`within_pilot_window`). `flatten_by_pilot_end` (default on, e-mail-changeable) closes everything in the final session so the ledger ends clean; the 3-day rule still applies regardless.
 4. **Target allocation 6 %/trade** (policy; hard cap 10 % is code). Max 12 open positions, 10 new trades/day, 3 % cash reserve. These are *extra* policies, configurable by e-mail.
 5. **Entry cut-off**: no new entries in the last 20 minutes of a session.
 6. **Market orders, `day` time-in-force**, whole shares.

@@ -61,7 +61,11 @@ describe('risk engine — hard rules', () => {
     expect(checkEntry(base({ holdings: many }), 'AAPL').failed).toContain('open_positions_limit');
   });
   it('blocks entries outside the pilot window', () => {
-    expect(checkEntry(base({ now: new Date('2026-12-21T15:00:00Z') }), 'AAPL').failed).toContain('within_pilot_window');
+    expect(checkEntry(base({ now: new Date('2026-12-24T15:00:00Z') }), 'AAPL').failed).toContain('within_pilot_window'); // the day after the last pilot session
+    expect(checkEntry(base({ now: new Date('2026-12-13T15:00:00Z') }), 'AAPL').failed).toContain('within_pilot_window'); // before the first
+  });
+  it('allows entries on the extended last sessions, 21 to 23 December', () => {
+    for (const d of ['2026-12-21', '2026-12-22', '2026-12-23']) expect(checkEntry(base({ now: new Date(`${d}T15:00:00Z`) }), 'AAPL').failed, d).not.toContain('within_pilot_window');
   });
 });
 

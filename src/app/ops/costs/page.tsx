@@ -4,6 +4,8 @@ import { OpsShell } from '@/components/Shell';
 import { Table, Usd, Stat, Pill } from '@/components/ui';
 import { costSummary } from '@/lib/metrics';
 import { fixedDailyCosts, listCost, LIST_PRICE } from '@/lib/costs';
+import { defaultCalendar } from '@/lib/calendar';
+import { FIXED_RULES } from '@/lib/policy';
 export const dynamic = 'force-dynamic';
 
 const BASIS: Record<string, [string, 'ok' | 'mid' | 'bad' | 'info']> = {
@@ -33,7 +35,8 @@ export default async function Costs() {
   const otherModel = listDays.reduce((t, r) => t + r.other, 0);
   const listTotal = listDays.reduce((t, r) => t + r.usd, 0);
   const listPerTrade = cs.completed_trades ? listTotal / cs.completed_trades : null; const listPerEvent = cs.analysed_events ? listTotal / cs.analysed_events : null;
-  const estEnd = dayRows.length ? (cum / elapsed) * 5 : null;
+  const pilotSessions = dayRows.length ? defaultCalendar.tradingDaysBetween(dayRows[dayRows.length - 1].d, FIXED_RULES.PILOT_END).length : 0;
+  const estEnd = dayRows.length ? (cum / elapsed) * pilotSessions : null;
   return (
     <OpsShell path="/ops/costs" mode={mode} session={session} title="Operating Costs" sub="What it costs to run the system each day">
       <div className="grid g4">
@@ -59,7 +62,7 @@ export default async function Costs() {
       </div>
       <Table head={['Day (ET)', 'Analyses', 'Input tokens', 'Output tokens', 'At list price']} right={[1, 2, 3, 4]} empty="No analyses yet." name="list-price" tools={false}
         rows={listDays.map(r => [r.day, <span key="a" className="num">{fmtN(r.n)}</span>, <span key="b" className="num">{fmtN(r.tin)}</span>, <span key="c" className="num">{fmtN(r.tout)}</span>, <Usd key="d" v={r.usd} d={2} />])} />
-      <p className="muted">Projected cost for the five-session pilot: {estEnd != null ? <b><Usd v={estEnd} d={2} /></b> : <b>Estimate unavailable</b>}</p>
+      <p className="muted">Projected cost through 23 December: {estEnd != null ? <b><Usd v={estEnd} d={2} /></b> : <b>Estimate unavailable</b>}</p>
       {fixedDailyCosts().every(r => r.amount === 0) && process.env.LLM_PRICE_IN_PER_MTOK === '0' && process.env.LLM_PRICE_OUT_PER_MTOK === '0' && (
         <p className="muted">Every service runs on a free plan (Vercel Hobby, Neon, Gmail, the Alpaca paper API, SEC and RSS feeds, the Gemini free tier), so the cost is $0.00. Usage is still counted in full below.</p>
       )}

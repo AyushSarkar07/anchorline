@@ -13,7 +13,7 @@ export const FIXED_RULES = {
   STARTING_CAPITAL: 100_000,
   TARGET_COMPLETED_TRADES: 20,
   PILOT_START: '2026-12-14',
-  PILOT_END: '2026-12-18',
+  PILOT_END: '2026-12-23',
 } as const;
 
 /** Mutable, versioned, e-mail-changeable policy. */
