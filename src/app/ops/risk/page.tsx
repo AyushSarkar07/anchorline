@@ -6,11 +6,13 @@ import { portfolioSummary, openPositionsLive, holdingRemaining } from '@/lib/met
 import { FIXED_RULES, getActivePolicy } from '@/lib/policy';
 import { jobStatus, integrations } from '@/lib/webdata';
 import { validateAllocations } from '@/lib/families';
+import { complianceProof } from '@/lib/compliance';
 export const dynamic = 'force-dynamic';
 
 export default async function Risk() {
   const { session, mode } = await requireRole('karthik', 'viewer', 'auditor');
   const db = await getDb(); const now = new Date();
+  const proof = await complianceProof(db, mode, now);
   const [pf, open, pol, jobs, alloc] = await Promise.all([portfolioSummary(db, mode), openPositionsLive(db, mode), getActivePolicy(db, mode).catch(() => null), jobStatus(db, mode), validateAllocations(db)]);
   const blocked = await db.query<any>(`SELECT o.id, o.ticker, o.created_at, o.risk_result, e.headline FROM opportunities o JOIN news_events e ON e.id=o.event_id WHERE o.mode=$1 AND o.risk_result IS NOT NULL AND (o.risk_result ->> 'approved') = 'false' ORDER BY o.created_at DESC LIMIT 20`, [mode]);
   const soon = open.filter(t => t.deadline_at && new Date(t.deadline_at).getTime() - now.getTime() < 36 * 3600_000);
@@ -26,6 +28,10 @@ export default async function Risk() {
         <Stat label="Exit deadlines < 36h" note="mandatory exit inside window"><span className={`num ${soon.length ? 'warn' : ''}`}>{soon.length}</span></Stat>
       </div>
       {alloc.placeholder && <div className="banner warn" role="alert"><b>Family allocations are ILLUSTRATIVE.</b> Actual client ownership percentages have not been supplied, so all 14 family dashboards show an equal 1/14 share and say so. {session.role === 'karthik' ? <><a href="/ops/families">Open the allocation manager</a> to enter and verify the real percentages.</> : 'Real percentages are entered by Karthik.'}</div>}
+      <h2>Compliance proof</h2>
+      <p className="muted">Each fixed rule re-derived from the stored broker snapshots, orders and trades, with the worst value ever recorded. {proof.passing} of {proof.checks.length} hold across {proof.snapshots} snapshots.</p>
+      <Table head={['Rule', 'Holds', 'Now', 'Worst ever']} empty="No records yet." name="compliance-proof" tools={false}
+        rows={proof.checks.map(c => [<span key="a"><b>{c.label}</b><br /><span className="muted">{c.rule}</span></span>, <Pill key="b" kind={c.ok ? 'ok' : 'bad'}>{c.ok ? 'holds' : 'BREACH'}</Pill>, c.now, c.ever])} />
       <h2>Concentration vs 10% cap</h2>
       <Table head={['Ticker', 'Market value', '% of equity', 'Headroom to 10%', '']} right={[1, 2, 3]} empty="No open positions, so no exposure."
         rows={[...open].sort((a, b) => (b.exposure_pct ?? 0) - (a.exposure_pct ?? 0)).map(t => [<b key="a">{t.ticker}</b>, <Usd key="b" v={t.market_value} />, <Pct key="c" v={t.exposure_pct} signed={false} />, <Pct key="d" v={t.exposure_pct != null ? FIXED_RULES.MAX_STOCK_PCT - t.exposure_pct : null} signed={false} />, <div key="e" style={{ width: 220 }}><Bar pct={t.exposure_pct ?? 0} cap={10} kind={(t.exposure_pct ?? 0) > 9 ? 'bad' : (t.exposure_pct ?? 0) > 7.5 ? 'warn' : 'good'} /></div>])} />

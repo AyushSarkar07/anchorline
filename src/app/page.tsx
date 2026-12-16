@@ -21,7 +21,7 @@ export default async function Home() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="land-nav">
         <div className="brand"><span className="anchor">⚓</span>ANCHORLINE</div>
-        <nav aria-label="Primary"><a href="#trace">How a decision is traced</a><a href="#rules">Fixed rules</a><a href="#views">Who sees what</a><a href="/verify">Verify a trade</a><a href="/login">Sign in</a></nav>
+        <nav aria-label="Primary"><a href="#trace">How a decision is traced</a><a href="#rules">Fixed rules</a><a href="#views">Who sees what</a><a href="/verify">Verify a trade</a><a href="/status">Status</a><a href="/login">Sign in</a></nav>
       </header>
       <main id="main">
         <section className="land-hero" aria-labelledby="h1">
