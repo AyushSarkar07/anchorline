@@ -24,7 +24,11 @@ export async function complianceProof(db: Db, mode: Mode, now = new Date()): Pro
   const worstExp = agg?.worst_exp == null ? null : Number(agg.worst_exp); const worstCash = agg?.worst_cash == null ? null : Number(agg.worst_cash);
   const nowExp = last?.max_exposure_pct == null ? null : Number(last.max_exposure_pct); const nowCash = last?.cash == null ? null : Number(last.cash);
   const heldSyms = new Set<string>(((last?.positions ?? []) as any[]).map(p => String(p.symbol)));
-  const open = await db.query<any>(`SELECT ticker FROM trades WHERE mode=$1 AND status IN ('open','partially_filled','closing')`, [mode]);
+  // A snapshot is a photograph: compare it with the trades that were open AT THAT MOMENT, not with the trades open now.
+  // Otherwise a position sold a minute after the snapshot would look like a broker position with no trade.
+  const open = last?.at
+    ? await db.query<any>(`SELECT ticker FROM trades WHERE mode=$1 AND status NOT IN ('cancelled','rejected') AND created_at <= $2 AND (exit_at IS NULL OR exit_at >= $2)`, [mode, new Date(last.at)])
+    : [];
   const openSyms = new Set<string>(open.map((r: any) => String(r.ticker)));
   const stray = [...heldSyms].filter(s => !openSyms.has(s));
   const late = Number(closedLate[0]?.n ?? 0) + Number(openLate[0]?.n ?? 0);
