@@ -12,7 +12,7 @@ export default function Verify() {
   ];
   return (
     <div className="land">
-      <header className="land-nav"><a href="/" className="brand" style={{ textDecoration: 'none' }}><span className="anchor">⚓</span>ANCHORLINE</a><nav aria-label="Primary"><a href="/">Home</a><a href="/login">Sign in</a><a href="/tutorial">Tutorial</a></nav></header>
+      <header className="land-nav"><a href="/" className="brand" style={{ textDecoration: 'none' }}><span className="anchor">⚓</span>ANCHORLINE</a><nav aria-label="Primary"><a href="/">Home</a><a href="/tutorial">Tutorial</a></nav></header>
       <main id="main" className="land-sec" style={{ borderTop: 0 }}>
         <h1 style={{ fontSize: 'clamp(30px,4vw,48px)', color: '#fff', fontWeight: 500, maxWidth: '20ch' }}>How to verify a trade</h1>
         <p>This page shows no portfolio data. It explains how a reader can check any trade against records that ANCHORLINE does not control.</p>
