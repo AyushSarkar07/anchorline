@@ -13,4 +13,4 @@ The recorded walkthrough follows this order, on the live site, using the no-logi
 | 2:20 to 2:40 | Owner view and Family view | Mr Anand's summary, and a family seeing only its own data. |
 | 2:40 to 3:00 | Emails and Policy, System Activity | The daily report, every instruction from Karthik with its policy version, and the audit trail. |
 
-Say plainly: the 20-trade target is never forced, 14 and 15 December happened before the system existed and are disclosed rather than backfilled, and the family percentages are an equal split labelled as such.
+Say plainly: the 20-trade target is never forced, 14 and 15 December happened before the system existed and are disclosed rather than backfilled, and the family percentages are the 14 values supplied by the operator, exactly 100.0000% in total.

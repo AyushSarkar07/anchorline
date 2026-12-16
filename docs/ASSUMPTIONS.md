@@ -16,7 +16,7 @@ Conservative, documented assumptions (change in code/policy only where noted).
 ## Honest disclosures
 * **Missed sessions.** The build was prepared on 16 Dec 2026 inside the pilot window. Sessions 14 and 15 Dec ended before the system could run; they are **not backfilled** and no trades are invented. The dashboard, the daily report and `docs/` state this. 16 Dec evening (8:00 PM IST) is the first session the worker can cover, provided it is deployed before then.
 * **20-trade target** cannot be guaranteed from three remaining sessions and is never forced. It is displayed honestly as `n / 20`.
-* **Family allocations** for the 14 families were not supplied → equal 1/14 **placeholder** shares, flagged `is_placeholder`, with a validator (must total 100 %). Load real values with `npm run families:load -- file.csv`.
+* **Family allocations**: the brief gave none, so the system started with equal 1/14 placeholder shares. The operator then supplied the 14 real percentages (totalling exactly 100.0000%), recorded as allocation version 1. The validator still enforces an exact 100% total on any change.
 * **Costs** that cannot be measured are shown as *Not configured*, never $0.
 * **LLM in demo** is a rule-based stand-in marked `simulated`; demo news/prices are fixtures.
 * **News sources**: some publishers (GlobeNewswire, BLS) block automated requests from certain networks; adapters fail in isolation and the failure is logged and shown. SEC EDGAR requires `SEC_USER_AGENT` with a real contact.

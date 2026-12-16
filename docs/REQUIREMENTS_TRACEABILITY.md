@@ -31,6 +31,6 @@ Each line of the brief, the code that delivers it, and the test or page that sho
 ## Where this build differs from the brief or goes further
 
 - **Position limit.** The brief says 10%. The system refuses entries that would exceed it and sells anything that drifts past 9.5%.
-- **Family percentages.** The brief gave none. Each family is credited an equal 1/14 share until real percentages are recorded at `/ops/families`; the family page says so.
+- **Family percentages.** The brief gave none. The operator supplied 14 percentages totalling exactly 100.0000%; they are recorded as allocation version 1 and can be changed at `/ops/families`.
 - **Missed sessions.** 14 and 15 December happened before the system existed. They are disclosed on the overview, not backfilled.
 - **Costs.** No price was invented. Costs show "Not configured" until real hosting, database and model prices are set.

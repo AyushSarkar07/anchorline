@@ -16,7 +16,7 @@ If Family 03 put in 18% of the money, then:
 So the family dashboards do not run separate trades. They are the same single paper portfolio, scaled by each family's share. The 14 shares **must add up to exactly 100%**, because the family views are checked to add back up to the overall portfolio.
 
 ## Do you need to send anything?
-**For the submission: no.** The assignment states no real percentages were provided, and the brief allows equal allocations as clearly labelled demonstration data. You can submit as it is. The family dashboards say "Illustrative allocation" and the Risk Monitor page flags it.
+**Done for the submission.** The 14 percentages you supplied (eight at 7.1429% and six at 7.1428%, totalling exactly 100.0000%) were loaded as allocation version 1. The family dashboards show them, and the history is on System Activity.
 
 **Only if someone gives you real numbers** (Karthik, Mr Anand, or whoever holds the client ledger), enter them yourself. You don't need to send them to anyone:
 1. Sign in as Karthik at https://anchorline-beryl.vercel.app/login.

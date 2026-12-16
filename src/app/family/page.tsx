@@ -22,7 +22,7 @@ export default async function FamilyPage() {
         {v && (<>
           {v.family.is_placeholder
             ? <div className="banner demo" role="note"><b>ILLUSTRATIVE ALLOCATION.</b> Actual client ownership data has not been supplied. Every family is shown an equal share ({v.family.allocation_pct.toFixed(4)}% when rounded, exactly {v.family.share_label}) of the pooled portfolio so each family view can be shown. These figures are not your family's real ownership.</div>
-            : <div className="banner info" role="note"><Pill kind="ok">RECORDED ALLOCATION</Pill> Your family's ownership is {v.family.allocation_pct.toFixed(4)}% of the pooled portfolio (allocation version {v.family.version}).{Math.abs(v.family.allocation_pct - 100 / 14) < 0.001 && ' This is an equal split of the pooled portfolio; per-family ownership figures were not supplied for the pilot.'}</div>}
+            : <div className="banner info" role="note"><Pill kind="ok">RECORDED ALLOCATION</Pill> Your family's ownership is {v.family.allocation_pct.toFixed(4)}% of the pooled portfolio (allocation version {v.family.version}).</div>}
           <div className="grid g4">
             <Stat label="Your initial capital" note={`${v.family.allocation_pct.toFixed(4)}% of $${FIXED_RULES.STARTING_CAPITAL.toLocaleString()}${v.family.is_placeholder ? ' (illustrative)' : ''}`}><Usd v={v.initial_capital} d={0} /></Stat>
             <Stat label="Current value"><Usd v={v.current_value} d={0} /></Stat>

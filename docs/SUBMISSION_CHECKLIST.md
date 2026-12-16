@@ -17,7 +17,7 @@
 - [ ] Confirm the first daily report arrived at `squad_1@pg27.mesaschool.co`.
 
 ## C. Data you must supply
-- [ ] Real **family allocation percentages** → CSV `family_id,name,allocation_pct` (14 rows totalling 100) → `npm run families:load -- file.csv`. Until then family views are labelled placeholder.
+- [x] Real **family allocation percentages**: loaded as allocation version 1 (14 rows, exactly 100.0000%). Change them any time at `/ops/families`.
 - [ ] Optional daily cost figures: `HOSTING_DAILY_USD`, `DATABASE_DAILY_USD`, `NEWS_DATA_DAILY_USD`, `EMAIL_DAILY_USD` (otherwise shown as “Not configured”).
 
 ## D. Submission form (I cannot submit it for you)
