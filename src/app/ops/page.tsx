@@ -6,6 +6,7 @@ import { portfolioSummary, equityCurve, openPositionsLive, pilotSessions, holdin
 import { defaultCalendar, fmtIST } from '@/lib/calendar';
 import { jobStatus, integrations, recentErrors } from '@/lib/webdata';
 import { getActivePolicy, FIXED_RULES } from '@/lib/policy';
+import { validateAllocations } from '@/lib/families';
 export const dynamic = 'force-dynamic';
 
 export default async function Overview() {
@@ -39,6 +40,7 @@ export default async function Overview() {
         <div className="banner warn"><b>Integrations not configured. The system places no trades until they are set:</b>
           <ul style={{ margin: '6px 0 0 18px' }}>{ints.filter(i => !i.on).map(i => <li key={i.key}>{i.label}: {i.fix}</li>)}</ul></div>
       )}
+      {mode === 'live' && (await validateAllocations(db)).placeholder && <div className="banner info">Family allocations are still equal-share placeholders. <a href="/ops/families">Enter the real percentages</a> (the 14 family views show them as illustrative until then).</div>}
       {stale && <div className="banner err"><b>Automation is not running.</b> No scheduled workflow has completed in the last 15 minutes. Start or inspect the worker process.</div>}
       {missed.length > 0 && <div className="banner info"><b>Disclosure:</b> pilot session{missed.length > 1 ? 's' : ''} <b>{missed.map(m => m.date).join(', ')}</b> ended before this system began operating. They were not backfilled and no trades were invented for them.</div>}
       {!pf.has_data && <div className="banner info">No broker snapshot recorded yet. Portfolio figures appear after the first snapshot taken while the US market is open.</div>}
