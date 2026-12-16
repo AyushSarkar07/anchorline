@@ -5,6 +5,8 @@ import { Stat, Usd, Pct, LineChart, Table, Status, Time, Pill, Bar } from '@/com
 import { familyViewForSession, validateAllocations } from '@/lib/families';
 import { FIXED_RULES } from '@/lib/policy';
 import { VIEWER_SAMPLE_FAMILY } from '@/lib/access';
+import { VERIFY_METHOD_LABEL } from '@/lib/families';
+import { fmtIST } from '@/lib/calendar';
 export const dynamic = 'force-dynamic';
 
 /** A family representative can only ever see the family bound to their session — there is no id in the URL to tamper with. */
@@ -22,7 +24,7 @@ export default async function FamilyPage() {
         {v && (<>
           {v.family.is_placeholder
             ? <div className="banner demo" role="note"><b>ILLUSTRATIVE ALLOCATION.</b> Actual client ownership data has not been supplied. Every family is shown an equal share ({v.family.allocation_pct.toFixed(4)}% when rounded, exactly {v.family.share_label}) of the pooled portfolio so each family view can be shown. These figures are not your family's real ownership.</div>
-            : <div className="banner info" role="note"><Pill kind="ok">RECORDED ALLOCATION</Pill> Your family's ownership is {v.family.allocation_pct.toFixed(4)}% of the pooled portfolio (allocation version {v.family.version}).</div>}
+            : <div className="banner info" role="note">{v.family.verification ? <Pill kind="ok">VERIFIED ALLOCATION</Pill> : <Pill kind="mid">RECORDED ALLOCATION</Pill>} Your family's ownership is {v.family.allocation_pct.toFixed(4)}% of the pooled portfolio (allocation version {v.family.version}).{v.family.verification ? ` Confirmed by ${VERIFY_METHOD_LABEL[v.family.verification.method] ?? v.family.verification.method} on ${fmtIST(v.family.verification.at)}. Basis: ${v.family.verification.note}` : ' Awaiting confirmation.'}</div>}
           <div className="grid g4">
             <Stat label="Your initial capital" note={`${v.family.allocation_pct.toFixed(4)}% of $${FIXED_RULES.STARTING_CAPITAL.toLocaleString()}${v.family.is_placeholder ? ' (illustrative)' : ''}`}><Usd v={v.initial_capital} d={0} /></Stat>
             <Stat label="Current value"><Usd v={v.current_value} d={0} /></Stat>

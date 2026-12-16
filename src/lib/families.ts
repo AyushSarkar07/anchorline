@@ -80,14 +80,22 @@ export async function ensureFamilies(db: Db) {
   for (const id of FAMILY_IDS) await db.query(`INSERT INTO families(id, name, allocation_pct, is_placeholder, share_num, share_den, version) VALUES ($1,$2,$3,TRUE,1,$4,0)`, [id, `Family ${id.slice(4)}`, 100 / FAMILY_COUNT, FAMILY_COUNT]);
 }
 
-export interface AllocationStatus { ok: boolean; total: Frac; totalLabel: string; placeholder: boolean; version: number; count: number; message: string }
+export interface Verification { version: number; at: Date; by: string; method: string; note: string }
+export const VERIFY_METHOD_LABEL: Record<string, string> = { operator_statement: 'the operator', karthik_signoff: 'Karthik', email_confirmation: 'e-mail from the authorised address' };
+/** The sign-off for this exact allocation version, or null. A newer version never inherits an older sign-off. */
+export async function getVerification(db: Db, version: number): Promise<Verification | null> {
+  const r = await db.one<any>('SELECT version, at, verified_by, method, source_note FROM family_allocation_verifications WHERE version=$1', [version]);
+  return r ? { version: Number(r.version), at: new Date(r.at), by: r.verified_by, method: r.method, note: r.source_note } : null;
+}
+export interface AllocationStatus { ok: boolean; total: Frac; totalLabel: string; placeholder: boolean; version: number; count: number; message: string; verified: Verification | null }
 export async function validateAllocations(db: Db): Promise<AllocationStatus> {
   const fams = await getFamilies(db); const total = sumFrac(fams.map(f => f.share));
   const placeholder = fams.length === 0 || fams.some(f => f.placeholder); const ok = fams.length === FAMILY_COUNT && isWhole(total);
   const version = Math.max(0, ...fams.map(f => f.version));
+  const verified = ok && !placeholder ? await getVerification(db, version) : null;
   const message = !fams.length ? 'No family allocations configured' : !ok ? `Allocations total ${pctDisplay(total, 4)}% across ${fams.length} families (must be exactly 100% across ${FAMILY_COUNT})`
-    : placeholder ? 'ILLUSTRATIVE: equal 1/14 shares. Actual client ownership data has not been supplied.' : `Recorded allocations (version ${version}): 14 families, total exactly 100%`;
-  return { ok, total, totalLabel: `${pctDisplay(total, 4)}%`, placeholder, version, count: fams.length, message };
+    : placeholder ? 'ILLUSTRATIVE: equal 1/14 shares. Actual client ownership data has not been supplied.' : verified ? `Verified allocations (version ${version}): 14 families, total exactly 100%, confirmed by ${VERIFY_METHOD_LABEL[verified.method] ?? verified.method}` : `Recorded allocations (version ${version}): 14 families, total exactly 100%, awaiting confirmation`;
+  return { ok, total, totalLabel: `${pctDisplay(total, 4)}%`, placeholder, version, count: fams.length, message, verified };
 }
 
 type Snapshot = { id: string; name: string; num: string; den: string; pct: string; placeholder: boolean }[];
@@ -113,6 +121,27 @@ export async function applyAllocations(db: Db, rows: { id: string; name: string;
     await t.query(`INSERT INTO audit_events(mode, actor, action, entity, entity_id, detail) VALUES ('live',$1,$2,'families',$3,$4)`, [meta.actor, `families.${meta.kind === 'reset' ? 'reset_to_illustrative' : 'allocations_saved'}`, String(version), JSON.stringify({ version, total: pctDisplay(sumFrac(after.map(f => f.share)), 4) })]);
     return version;
   });
+}
+
+export type VerifyResult = { ok: true; version: number } | { ok: false; errors: string[] };
+/**
+ * Confirms the CURRENT allocation version. It refuses placeholders, an invalid total, a missing basis, and anyone who is not
+ * allowed to change allocations (or, for the e-mail route, a sender the caller has already authenticated).
+ */
+export async function verifyAllocation(db: Db, who: { by: string; method: 'operator_statement' | 'karthik_signoff' | 'email_confirmation'; note: string; emailId?: number | null }, actor?: Actor): Promise<VerifyResult> {
+  const errors: string[] = [];
+  if (actor) { const auth = canEditAllocations(actor); if (!auth.ok) errors.push(auth.reason!); }
+  const st = await validateAllocations(db);
+  if (!st.ok) errors.push(`The allocations are not valid (${st.message}).`);
+  if (st.placeholder) errors.push('These are illustrative placeholders, so there is nothing real to confirm yet.');
+  if (who.note.trim().length < 10) errors.push('Say where the figures came from (at least a short sentence).');
+  if (errors.length) return { ok: false, errors };
+  const exists = await getVerification(db, st.version); if (exists) return { ok: true, version: st.version }; // already confirmed; changes nothing
+  await db.tx(async t => {
+    await t.query(`INSERT INTO family_allocation_verifications(version, verified_by, method, source_note, email_id) VALUES ($1,$2,$3,$4,$5)`, [st.version, who.by, who.method, who.note.trim().slice(0, 500), who.emailId ?? null]);
+    await t.query(`INSERT INTO audit_events(mode, actor, action, entity, entity_id, detail) VALUES ('live',$1,'families.allocation_verified','families',$2,$3)`, [who.by, String(st.version), JSON.stringify({ method: who.method, note: who.note.trim().slice(0, 200), total: pctDisplay(st.total, 4) })]);
+  });
+  return { ok: true, version: st.version };
 }
 
 export type SaveResult = { ok: true; version: number } | { ok: false; errors: string[] };
@@ -152,7 +181,7 @@ export function familyFigures(share: Frac, pool: Pool) {
 }
 
 export interface FamilyView {
-  family: { id: string; name: string; allocation_pct: number; is_placeholder: boolean; version: number; share_label: string };
+  family: { id: string; name: string; allocation_pct: number; is_placeholder: boolean; version: number; share_label: string; verification: Verification | null };
   initial_capital: number; current_value: number | null; realised_pnl: number; unrealised_pnl: number | null; total_return_pct: number | null;
   exposures: { symbol: string; value: number; pct_of_family: number }[];
   recent: { trade_id: string; ticker: string; status: string; at: Date; pnl: number | null; headline: string }[];
@@ -168,7 +197,7 @@ export async function familyView(db: Db, mode: Mode, familyId: string, startingC
   const recent = await db.query<any>(`SELECT id, ticker, status, COALESCE(exit_at, entry_at, created_at) AS at, realised_pnl, headline FROM trades WHERE mode=$1 AND status NOT IN ('rejected','cancelled') ORDER BY COALESCE(exit_at, entry_at, created_at) DESC LIMIT 8`, [mode]);
   const s = fracToNumber(share);
   return {
-    family: { id: f.id, name: f.name, allocation_pct: s * 100, is_placeholder: !!f.is_placeholder, version: Number(f.version), share_label: fracLabel(share) },
+    family: { id: f.id, name: f.name, allocation_pct: s * 100, is_placeholder: !!f.is_placeholder, version: Number(f.version), share_label: fracLabel(share), verification: f.is_placeholder ? null : await getVerification(db, Number(f.version)) },
     initial_capital: fig.initial_capital, current_value: fig.current_value, realised_pnl: fig.realised_pnl, unrealised_pnl: fig.unrealised_pnl,
     total_return_pct: pool.equity !== null ? ((pool.equity - startingCapital) / startingCapital) * 100 : null,
     exposures: fig.exposures.map(e => ({ symbol: e.symbol, value: e.value, pct_of_family: e.pct_of_pool })),

@@ -6,6 +6,7 @@ import { audit, recordError } from '@/lib/util';
 import { llmCost, recordCost } from '@/lib/costs';
 import { flushOutbox } from './report';
 import { portfolioSummary } from '@/lib/metrics';
+import { verifyAllocation } from '@/lib/families';
 
 const FORBIDDEN = /\b(live trading|live account|real money|margin account|use margin|leverage[d]?|borrow(ing)? (money|cash))\b/i;
 
@@ -104,6 +105,11 @@ async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rej
   const subj = `Re: ${e.subject || '(no subject)'}`;
   const written = stripQuoted(String(e.body ?? '')) || String(e.subject ?? '').replace(/^(re|fwd?):\s*/i, '');
   const keyword = written.split(/\r?\n/).map((l: string) => l.trim()).find((l: string) => l.length > 0)?.toUpperCase().replace(/[.!\s]+$/, '');
+  if (keyword === 'CONFIRM ALLOCATION' || keyword === 'CONFIRM ALLOCATIONS') {
+    const r = await verifyAllocation(ctx.db, { by: e.from_addr, method: 'email_confirmation', note: `Confirmed by e-mail from ${e.from_addr} (message ${e.id}) after reviewing the recorded allocation`, emailId: Number(e.id) });
+    if (r.ok) { await finish('applied', 'allocation_confirmed', { version: r.version }); await audit(ctx.db, ctx.mode, e.from_addr, 'families.allocation_confirm_email', 'families', String(r.version), { email: e.id }); await reply(ctx, e, 'policy-confirm', subj, `Confirmed. Family allocation version ${r.version} is now marked VERIFIED on every family dashboard. Any later change to the percentages will need confirming again.`); return 'applied'; }
+    await finish('rejected', 'allocation_confirm_refused', { errors: r.errors }); await reply(ctx, e, 'policy-reject', subj, `The allocation was NOT confirmed.\n- ${r.errors.join('\n- ')}`); return 'rejected';
+  }
   if (keyword === 'PAUSE' || keyword === 'RESUME' || keyword === 'PAUSE AND CLOSE') {
     const act = await getActivePolicy(ctx.db, ctx.mode);
     const patch = keyword === 'RESUME' ? { set: { trading_enabled: true, close_all_positions: false } } : keyword === 'PAUSE' ? { set: { trading_enabled: false } } : { set: { trading_enabled: false, close_all_positions: true } };

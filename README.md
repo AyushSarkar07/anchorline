@@ -45,6 +45,9 @@ npm run once                      # run one scheduler tick and exit (debugging)
 - Risk Monitor, "Compliance proof": each rule re-derived from stored broker snapshots, orders and trades, with the worst value ever recorded.
 - [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md): each line of the brief, the code that delivers it and where it is tested.
 
+## Verified family allocations
+A family dashboard says VERIFIED only when a sign-off exists for that exact allocation version (who, how, when, on what basis). Placeholders cannot be verified, and any change needs confirming again. Confirm in `/ops/families`, with `npm run families:verify`, or by e-mail (`CONFIRM ALLOCATION` from the authorised address).
+
 ## Reviewer view
 With `PUBLIC_REVIEW=1`, `/review` starts a no-login, read-only session (overview, ledger, portfolio, sources, risk, costs, owner view, one sample family). E-mail contents, the audit trail and the allocation editor are never exposed to it. Access rules live in one table, `src/lib/access.ts`, shared by the edge proxy and its tests.
 

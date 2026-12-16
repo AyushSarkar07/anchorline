@@ -16,7 +16,10 @@ If Family 03 put in 18% of the money, then:
 So the family dashboards do not run separate trades. They are the same single paper portfolio, scaled by each family's share. The 14 shares **must add up to exactly 100%**, because the family views are checked to add back up to the overall portfolio.
 
 ## Do you need to send anything?
-**Done for the submission.** The 14 percentages you supplied (eight at 7.1429% and six at 7.1428%, totalling exactly 100.0000%) were loaded as allocation version 1. The family dashboards show them, and the history is on System Activity.
+## What "verified" means
+The family dashboards say VERIFIED only when a sign-off is recorded for the exact allocation version on screen: who confirmed it, how (the operator, Karthik signed in, or an e-mail from the authorised address saying CONFIRM ALLOCATION), when, and on what basis. Placeholders can never be verified. Changing any percentage creates a new version that shows RECORDED until it is confirmed again. No outside source can check family ownership, because it is not public, so the sign-off is the verification.
+
+**Done for the submission.** The 14 percentages you supplied (eight at 7.1429% and six at 7.1428%, totalling exactly 100.0000%) were loaded as allocation version 1 and signed off by the operator on 16 December 2026. The family dashboards show them as VERIFIED, and the history is on System Activity.
 
 **Only if someone gives you real numbers** (Karthik, Mr Anand, or whoever holds the client ledger), enter them yourself. You don't need to send them to anyone:
 1. Sign in as Karthik at https://anchorline-beryl.vercel.app/login.

@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "families:load": "tsx scripts/load-families.ts",
+    "families:verify": "tsx scripts/verify-families.ts",
     "scan-secrets": "tsx scripts/scan-secrets.ts"
   },
   "engines": {
