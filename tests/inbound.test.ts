@@ -51,3 +51,28 @@ describe('inbound handling that the previous build lost marks on', () => {
     expect(seenKnown?.has('<k1@x>')).toBe(true);
   });
 });
+
+import { resolveCommandSenders } from '@/engine/context';
+describe('trial senders expire by themselves', () => {
+  const env = { COMMAND_SENDERS: KARTHIK, TRIAL_SENDERS: 'trial@example.com', TRIAL_SENDERS_UNTIL: '2026-12-16T17:00:00Z' };
+  it('a trial address is allowed only until its end time', () => {
+    expect(resolveCommandSenders(env, Date.parse('2026-12-16T16:30:00Z'))).toEqual([KARTHIK, 'trial@example.com']);
+    expect(resolveCommandSenders(env, Date.parse('2026-12-16T17:00:01Z'))).toEqual([KARTHIK]);
+  });
+  it('without an end time, or with a bad one, the trial address is never allowed', () => {
+    expect(resolveCommandSenders({ ...env, TRIAL_SENDERS_UNTIL: undefined })).toEqual([KARTHIK]);
+    expect(resolveCommandSenders({ ...env, TRIAL_SENDERS_UNTIL: 'not a date' })).toEqual([KARTHIK]);
+  });
+});
+
+describe('when the model is busy', () => {
+  it('a waiting message is acknowledged once, immediately, and answered later', async () => {
+    const e = await makeEnv(); const llm = e.ctx.llm; e.ctx.llm = null as any;
+    mail(e, { text: 'Please be a bit more careful with risky stocks.' }); await runEmailIngest(e.ctx);
+    expect((await e.ctx.db.one<any>('SELECT status FROM emails_in')).status).toBe('pending_llm');
+    const acks = e.mailer.sent.filter(m => /Received and recorded/.test(m.text)); expect(acks).toHaveLength(1);
+    await runEmailIngest(e.ctx); expect(e.mailer.sent.filter(m => /Received and recorded/.test(m.text))).toHaveLength(1); // not repeated
+    e.ctx.llm = llm; await runEmailIngest(e.ctx);
+    expect((await e.ctx.db.one<any>('SELECT status FROM emails_in')).status).not.toBe('pending_llm');
+  });
+});

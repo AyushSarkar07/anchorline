@@ -34,6 +34,17 @@ export async function buildLiveContext(mode: Mode = 'live'): Promise<AppContext>
   const ua = env.HTTP_USER_AGENT || 'AnchorlinePilot/1.0 (paper-trading research)';
   const symbols = Object.keys(UNIVERSE);
   const sources = buildSources({ broker, userAgent: ua, secUserAgent: env.SEC_USER_AGENT, getSymbols: () => symbols });
-  const commandSenders = (env.COMMAND_SENDERS || REPORT_TO_DEFAULT).split(',').map(s => s.trim()).filter(Boolean);
+  const commandSenders = resolveCommandSenders(env);
   return { db, mode, broker, llm, mailer, sources, calendar: defaultCalendar, now: () => new Date(), log: consoleLog, reportTo: env.REPORT_TO || REPORT_TO_DEFAULT, commandSenders, maxPriceAgeSeconds: Number(env.MAX_PRICE_AGE_SECONDS ?? 180) };
+}
+
+/**
+ * Who may send commands. COMMAND_SENDERS is the permanent list. A trial address (TRIAL_SENDERS) is added ONLY until
+ * TRIAL_SENDERS_UNTIL, so a test sender can never outlive its window, even if nobody remembers to remove it.
+ */
+export function resolveCommandSenders(env: Record<string, string | undefined>, nowMs = Date.now()): string[] {
+  const split = (v?: string) => (v ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  const main = split(env.COMMAND_SENDERS || REPORT_TO_DEFAULT);
+  const until = env.TRIAL_SENDERS_UNTIL ? Date.parse(env.TRIAL_SENDERS_UNTIL) : NaN;
+  return Number.isFinite(until) && nowMs < until ? [...main, ...split(env.TRIAL_SENDERS)] : main;
 }

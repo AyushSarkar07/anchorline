@@ -87,6 +87,13 @@ export async function processPendingEmails(ctx: AppContext) {
   return out;
 }
 
+/** One immediate acknowledgement per message when its answer has to wait, so the sender is never left in silence. */
+async function ackOnce(ctx: AppContext, e: any) {
+  const kind = `ack-${e.id}`;
+  if (await ctx.db.one('SELECT 1 FROM emails_out WHERE mode=$1 AND kind=$2', [ctx.mode, kind])) return;
+  await reply(ctx, e, 'ack', `Re: ${e.subject || '(no subject)'}`, `Received and recorded. The language model that reads instructions is busy right now, so your message is queued and will be processed automatically within a few minutes. Nothing has been changed yet, and you will get a second reply with the result. If it was PAUSE, RESUME or PAUSE AND CLOSE, send it as the first line and it applies immediately.`);
+}
+
 async function reply(ctx: AppContext, e: any, kind: string, subject: string, body: string) {
   await ctx.db.query(`INSERT INTO emails_out(mode, kind, to_addr, subject, body_text, status, in_reply_to_email) VALUES ($6,$1,$2,$3,$4,'queued',$5)`, [`${kind}-${e.id}`, e.from_addr, subject, body, e.id, ctx.mode]);
 }
@@ -107,7 +114,7 @@ async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rej
     await reply(ctx, e, 'policy-confirm', subj, keyword === 'RESUME' ? `Applied. Trading is ENABLED again (policy v${v}).` : keyword === 'PAUSE' ? `Applied. New entries are PAUSED (policy v${v}). Open positions keep their normal exit rules. Send RESUME to restart.` : `Applied. New entries are PAUSED and every open position will be closed at the next market-hours tick (policy v${v}). Send RESUME to restart.`);
     return 'applied';
   }
-  if (!ctx.llm) { await finish('pending_llm', 'unclassified', { note: 'LLM not configured; will retry' }); return 'pending_llm'; }
+  if (!ctx.llm) { await finish('pending_llm', 'unclassified', { note: 'LLM not configured; will retry' }); await ackOnce(ctx, e); return 'pending_llm'; }
   let cmd: EmailCommand;
   try {
     const r = await ctx.llm.structured<EmailCommand>({
@@ -120,6 +127,7 @@ async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rej
   } catch (err) {
     await recordError(ctx.db, ctx.mode, 'email.interpret', err, { email: e.id }, 'warn');
     await finish('pending_llm', 'unclassified', { error: String((err as Error).message).slice(0, 200) });
+    await ackOnce(ctx, e);
     return 'pending_llm';
   }
   if (!cmd.is_policy_change) {

@@ -103,3 +103,21 @@ describe('Gemini provider', () => {
     expect(() => new GeminiLlm('')).toThrow();
   });
 });
+
+describe('Gemini model fallback', () => {
+  it('moves on to the next model when the main one is overloaded, and reports which model answered', async () => {
+    const { GeminiLlm } = await import('@/adapters/llm'); const { z } = await import('zod');
+    const urls: string[] = [];
+    const f = (async (u: string) => { urls.push(u); return u.includes('busy-model') ? new Response('overloaded', { status: 503 }) : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"ok": true}' }] } }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 2 } }), { status: 200 }); }) as any;
+    process.env.GEMINI_FALLBACK_MODELS = 'backup-model';
+    try {
+      const r = await new GeminiLlm('k', 'busy-model', 'https://x.test', f).structured({ system: 's', user: 'u', schema: z.object({ ok: z.boolean() }), toolName: 't' });
+      expect(r.data).toEqual({ ok: true }); expect(r.model).toBe('backup-model'); expect(urls.filter(u => u.includes('busy-model'))).toHaveLength(2); expect(urls.at(-1)).toContain('backup-model');
+    } finally { delete process.env.GEMINI_FALLBACK_MODELS; }
+  });
+  it('still fails with a clear error when every model is overloaded', async () => {
+    const { GeminiLlm } = await import('@/adapters/llm'); const { z } = await import('zod');
+    const f = (async () => new Response('overloaded', { status: 503 })) as any; process.env.GEMINI_FALLBACK_MODELS = 'backup-model';
+    try { await expect(new GeminiLlm('k', 'busy-model', 'https://x.test', f).structured({ system: 's', user: 'u', schema: z.object({ ok: z.boolean() }), toolName: 't' })).rejects.toThrow(/Gemini 503/); } finally { delete process.env.GEMINI_FALLBACK_MODELS; }
+  });
+});

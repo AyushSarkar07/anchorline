@@ -29,7 +29,7 @@ export class AnthropicLlm implements Llm {
           }),
           signal: AbortSignal.timeout(60_000),
         });
-        if (res.status === 429 || res.status >= 500) { lastErr = new Error(`Anthropic ${res.status}`); await new Promise(r => setTimeout(r, 1000 * 2 ** attempt)); continue; }
+        if (res.status === 429 || res.status >= 500) { lastErr = new Error(`Anthropic ${res.status}`); await new Promise(r => setTimeout(r, attempt % 2 === 0 ? 600 : 100)); continue; }
         if (!res.ok) throw new Error(`Anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
         const body: any = await res.json();
         const block = (body.content ?? []).find((c: any) => c.type === 'tool_use');
@@ -74,9 +74,13 @@ export class GeminiLlm implements Llm {
     const jsonSchema = z.toJSONSchema(a.schema, { target: 'draft-7' }) as Record<string, unknown>; delete jsonSchema.$schema;
     const prompt = `${a.user}\n\nReturn ONLY one JSON object that validates against this JSON Schema (no markdown, no commentary):\n${JSON.stringify(jsonSchema)}`;
     let lastErr: unknown; let prior = '';
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // When the main model is overloaded (429 or 5xx) the next model is tried, so a busy model does not stall decisions or e-mail replies.
+    const fallbacks = (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.5-flash,gemini-3.1-flash-lite').split(',').map(s => s.trim()).filter(m => m && m !== this.model);
+    const plan = [this.model, ...fallbacks].flatMap(m => [m, m]); // two attempts per model
+    for (let attempt = 0; attempt < plan.length; attempt++) {
+      const model = plan[attempt];
       try {
-        const res = await this.fetchImpl(`${this.baseUrl}/v1beta/models/${encodeURIComponent(this.model)}:generateContent`, {
+        const res = await this.fetchImpl(`${this.baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST', headers: { 'x-goog-api-key': this.apiKey, 'content-type': 'application/json' },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: a.system }] },
@@ -92,7 +96,7 @@ export class GeminiLlm implements Llm {
         if (!text) throw new Error('Gemini returned no content');
         const parsed = a.schema.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')));
         if (!parsed.success) { prior = parsed.error.issues.slice(0, 3).map(i => `${i.path.join('.')} ${i.message}`).join('; '); throw new Error('Model output failed schema validation: ' + prior); }
-        return { data: parsed.data, model: body.modelVersion ?? this.model, simulated: false, usage: { input_tokens: body.usageMetadata?.promptTokenCount ?? 0, output_tokens: body.usageMetadata?.candidatesTokenCount ?? 0 } };
+        return { data: parsed.data, model: body.modelVersion ?? model, simulated: false, usage: { input_tokens: body.usageMetadata?.promptTokenCount ?? 0, output_tokens: body.usageMetadata?.candidatesTokenCount ?? 0 } };
       } catch (e) { lastErr = e; if (e instanceof SyntaxError) prior = 'not valid JSON'; await new Promise(r => setTimeout(r, 400)); }
     }
     throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
