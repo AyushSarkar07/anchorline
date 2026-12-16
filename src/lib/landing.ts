@@ -5,7 +5,7 @@ import { defaultCalendar } from './calendar';
 export interface LandingFacts { cycleMinutes: number | null; passing: number; total: number; decisions: number; trades: number; open: number; sources: number }
 
 /** A few live numbers for the public home page. Any failure returns null and the page simply omits them. */
-export async function landingFacts(): Promise<LandingFacts | null> {
+async function loadFacts(): Promise<LandingFacts | null> {
   try {
     const db = await getDb(); const now = new Date();
     const [proof, last, dec, tr, op, src] = await Promise.all([
@@ -27,4 +27,13 @@ export function nextMarketMoment(now = new Date()): { label: string; at: string 
   if (st.state === 'pre' && st.session) return { label: 'US market opens in', at: st.session.open.toISOString() };
   const next = defaultCalendar.session(defaultCalendar.nextTradingDay(st.date));
   return { label: 'US market opens in', at: (next ?? { open: new Date(now.getTime() + 86_400_000) }).open.toISOString() };
+}
+
+let cache: { at: number; v: LandingFacts } | null = null;
+/** Cached for 45 s and capped at 1.5 s: a slow or unreachable database must never stop the public home page from rendering. */
+export async function landingFacts(): Promise<LandingFacts | null> {
+  if (cache && Date.now() - cache.at < 45_000) return cache.v;
+  const v = await Promise.race([loadFacts(), new Promise<null>(r => setTimeout(() => r(null), 1500))]);
+  if (v) { cache = { at: Date.now(), v }; return v; }
+  return cache?.v ?? null; // stale beats nothing
 }

@@ -33,7 +33,7 @@ export async function buildLiveContext(mode: Mode = 'live'): Promise<AppContext>
   const mailer = mc ? new SmtpImapMailer(mc) : null;
   const ua = env.HTTP_USER_AGENT || 'AnchorlinePilot/1.0 (paper-trading research)';
   const symbols = Object.keys(UNIVERSE);
-  const sources = buildSources({ broker, userAgent: ua, secUserAgent: env.SEC_USER_AGENT, getSymbols: () => symbols });
+  const sources = buildSources({ broker, userAgent: ua, secUserAgent: env.SEC_USER_AGENT, blsUserAgent: env.BLS_USER_AGENT, getSymbols: () => symbols });
   const commandSenders = resolveCommandSenders(env);
   return { db, mode, broker, llm, mailer, sources, calendar: defaultCalendar, now: () => new Date(), log: consoleLog, reportTo: env.REPORT_TO || REPORT_TO_DEFAULT, commandSenders, maxPriceAgeSeconds: Number(env.MAX_PRICE_AGE_SECONDS ?? 180) };
 }

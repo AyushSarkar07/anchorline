@@ -9,12 +9,12 @@ export const metadata = { title: 'System status: ANCHORLINE' };
 export default async function Status() {
   let body: React.ReactNode;
   try {
-    const db = await getDb(); const now = new Date();
-    const [jobs, ints, proof, last, report] = await Promise.all([
+    const db = await Promise.race([getDb(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('db timeout')), 4000))]); const now = new Date();
+    const [jobs, ints, proof, last, report] = await Promise.race([Promise.all([
       jobStatus(db, 'live'), integrations(db), complianceProof(db, 'live', now),
       db.one<any>(`SELECT MAX(finished_at) AS t FROM job_runs WHERE status='ok' AND slot NOT LIKE 'demo-%'`),
       db.one<any>(`SELECT MAX(created_at) AS t FROM emails_out WHERE mode='live' AND kind='daily-report' AND status='sent'`),
-    ]);
+    ]), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('query timeout')), 6000))]);
     const age = last?.t ? Math.round((now.getTime() - new Date(last.t).getTime()) / 60000) : null;
     const running = age !== null && age <= 12;
     body = (<>

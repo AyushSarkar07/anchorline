@@ -28,8 +28,9 @@ export default async function Costs() {
   const llmCalls = sumCat('llm', 'n'), llmTokens = sumCat('llm', 'qty'), newsReq = sumCat('news_calls', 'n');
   const mailsSent = (await db.one<any>(`SELECT COUNT(*)::int AS n FROM emails_out WHERE mode=$1 AND status='sent'`, [mode]))?.n ?? 0;
   const fmtN = (n: number) => n.toLocaleString('en-US');
-  const listDays = (await db.query<any>(`SELECT (created_at AT TIME ZONE 'America/New_York')::date AS day, COUNT(*)::int AS n, COALESCE(SUM((usage->>'input_tokens')::numeric),0) AS tin, COALESCE(SUM((usage->>'output_tokens')::numeric),0) AS tout FROM analyses WHERE mode=$1 AND simulated=FALSE GROUP BY 1 ORDER BY 1 DESC`, [mode]))
-    .map((r: any) => ({ day: String(r.day instanceof Date ? r.day.toISOString() : r.day).slice(0, 10), n: Number(r.n), tin: Number(r.tin), tout: Number(r.tout), usd: listCost(Number(r.tin), Number(r.tout)) }));
+  const listDays = (await db.query<any>(`SELECT (created_at AT TIME ZONE 'America/New_York')::date AS day, COUNT(*)::int AS n, COALESCE(SUM((usage->>'input_tokens')::numeric),0) AS tin, COALESCE(SUM((usage->>'output_tokens')::numeric),0) AS tout, COUNT(*) FILTER (WHERE model NOT LIKE $2)::int AS other FROM analyses WHERE mode=$1 AND simulated=FALSE GROUP BY 1 ORDER BY 1 DESC`, [mode, `%${LIST_PRICE.modelId}%`]))
+    .map((r: any) => ({ day: String(r.day instanceof Date ? r.day.toISOString() : r.day).slice(0, 10), n: Number(r.n), other: Number(r.other), tin: Number(r.tin), tout: Number(r.tout), usd: listCost(Number(r.tin), Number(r.tout)) }));
+  const otherModel = listDays.reduce((t, r) => t + r.other, 0);
   const listTotal = listDays.reduce((t, r) => t + r.usd, 0);
   const listPerTrade = cs.completed_trades ? listTotal / cs.completed_trades : null; const listPerEvent = cs.analysed_events ? listTotal / cs.analysed_events : null;
   const estEnd = dayRows.length ? (cum / elapsed) * 5 : null;
@@ -49,7 +50,7 @@ export default async function Costs() {
         <Stat label="E-mails sent" note="reports and replies"><span className="num">{fmtN(mailsSent)}</span></Stat>
       </div>
       <h2>At list price</h2>
-      <p className="muted">What the same usage would cost at the published {LIST_PRICE.model} rate (${LIST_PRICE.inPerM.toFixed(2)} per million input tokens, ${LIST_PRICE.outPerM.toFixed(2)} per million output tokens). Nothing was billed; this is the running cost once the free tier ends.</p>
+      <p className="muted">What the same usage would cost at the published {LIST_PRICE.model} rate (${LIST_PRICE.inPerM.toFixed(2)} per million input tokens, ${LIST_PRICE.outPerM.toFixed(2)} per million output tokens). Nothing was billed; this is the running cost once the free tier ends.{otherModel > 0 && ` ${otherModel} analyses were answered by a fallback model and are priced at the same rate, so treat the total as a floor.`}</p>
       <div className="grid g4">
         <Stat label="Model usage so far" note="all analyses to date"><Usd v={listTotal} d={2} /></Stat>
         <Stat label="Latest day" note={listDays[0]?.day ?? 'no analyses yet'}><Usd v={listDays[0]?.usd ?? 0} d={2} /></Stat>

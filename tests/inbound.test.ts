@@ -76,3 +76,42 @@ describe('when the model is busy', () => {
     expect((await e.ctx.db.one<any>('SELECT status FROM emails_in')).status).not.toBe('pending_llm');
   });
 });
+
+describe('sender authentication needs alignment with the From domain', () => {
+  const m = (auth: string) => ({ messageId: '<a@b>', from: KARTHIK, subject: 's', text: 't', date: new Date(), authResults: auth });
+  it('a DKIM pass for some other domain does not vouch for the sender', () => {
+    expect(verifySender(m('mx.google.com; dkim=pass header.d=attacker.example; spf=fail smtp.mailfrom=x'), [KARTHIK]).ok).toBe(false);
+  });
+  it('a DKIM pass for the sender’s own domain (header.d or header.i, or a parent or child) does', () => {
+    expect(verifySender(m('mx; spf=fail; dkim=pass header.d=pg27.mesaschool.co'), [KARTHIK]).ok).toBe(true);
+    expect(verifySender(m('mx; spf=fail; dkim=pass header.i=@pg27.mesaschool.co'), [KARTHIK]).ok).toBe(true);
+    expect(verifySender(m('mx; spf=fail; dkim=pass header.d=mesaschool.co'), [KARTHIK]).ok).toBe(true);
+  });
+});
+
+describe('forbidden words are judged on what the sender wrote', () => {
+  it('a rule change typed above quoted history that mentions leverage is not refused', async () => {
+    const e = await makeEnv(); mail(e, { text: 'set minimum score to 0.72\n\n> earlier note: nobody should use leverage or real money' });
+    await runEmailIngest(e.ctx); expect((await getActivePolicy(e.ctx.db)).config.min_score).toBe(0.72);
+  });
+  it('but the sender asking for leverage is still refused', async () => {
+    const e = await makeEnv(); mail(e, { text: 'please use leverage and set minimum score to 0.5' }); await runEmailIngest(e.ctx);
+    expect((await getActivePolicy(e.ctx.db)).version).toBe(1);
+  });
+});
+
+describe('a message the model cannot read does not retry forever', () => {
+  it('backs off between tries, gives up after the last one, and tells the sender', async () => {
+    const e = await makeEnv(); let calls = 0; e.ctx.llm = { structured: async () => { calls++; throw new Error('Gemini 503'); } } as any;
+    mail(e, { text: 'Please be a bit more careful with risky stocks.' });
+    await runEmailIngest(e.ctx); expect(calls).toBe(1);
+    await runEmailIngest(e.ctx); await runEmailIngest(e.ctx); expect(calls).toBe(1); // still inside the 2-minute wait: no new model calls
+    const step = async (minutes: number) => { e.clock.t = new Date(e.clock.t.getTime() + minutes * 60_000); await runEmailIngest(e.ctx); };
+    await step(3); expect(calls).toBe(2); await step(6); expect(calls).toBe(3); await step(16); expect(calls).toBe(4); await step(31); expect(calls).toBe(5);
+    expect((await e.ctx.db.one<any>('SELECT status FROM emails_in')).status).toBe('pending_llm'); // five tries in, still waiting
+    await step(61); expect(calls).toBe(6); // the sixth failure is the one that gives up
+    const done = await e.ctx.db.one<any>('SELECT status, classification FROM emails_in'); expect(done.status).toBe('rejected'); expect(done.classification).toBe('llm_unavailable');
+    expect(e.mailer.sent.some(m => /could not be read automatically after 6 tries/.test(m.text))).toBe(true);
+    await step(120); expect(calls).toBe(6); // finished: never retried again
+  });
+});

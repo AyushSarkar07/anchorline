@@ -127,7 +127,7 @@ describe('paste-from-spreadsheet parser', () => {
   const ids = FAMILY_IDS;
   it('fills rows in order from "name, percent" lines and keeps names with commas', () => {
     const r = parsePasted('Sharma family\t9.5\n"Iyer, Rao"; 6.25%\n', ids);
-    expect(r.pcts[0]).toBe('9.5'); expect(r.names[0]).toBe('Sharma family'); expect(r.pcts[1]).toBe('6.25'); expect(r.names[1]).toBe('"Iyer, Rao"'); expect(r.problems.join(' ')).toMatch(/Only 2 of 14/);
+    expect(r.pcts[0]).toBe('9.5'); expect(r.names[0]).toBe('Sharma family'); expect(r.pcts[1]).toBe('6.25'); expect(r.names[1]).toBe('Iyer, Rao'); expect(r.problems.join(' ')).toMatch(/Only 2 of 14/);
   });
   it('honours an explicit family id and rejects an unknown one', () => {
     const r = parsePasted('fam-07, Nair family, 3\nfam-99, X, 1', ids);

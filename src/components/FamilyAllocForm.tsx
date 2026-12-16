@@ -9,12 +9,19 @@ const units = (s: string): bigint | null => { const t = s.trim(); if (!RE.test(t
  * The LAST cell is the percentage (a trailing % is fine). A first cell like "fam-07" picks the row; otherwise lines fill the rows in order.
  * Nothing is saved here: it only fills the table, and the exact-100% check and the server validation still decide.
  */
+/** Splits one pasted line on tab, semicolon or comma, but not inside double quotes, and strips those quotes. */
+function splitCells(line: string): string[] {
+  const out: string[] = []; let cur = ''; let q = false;
+  for (const ch of line) { if (ch === '"') { q = !q; continue; } if (!q && (ch === '\t' || ch === ';' || ch === ',')) { out.push(cur.trim()); cur = ''; } else cur += ch; }
+  out.push(cur.trim()); return out.filter(c => c !== '');
+}
+
 export function parsePasted(text: string, ids: string[]): { names: (string | undefined)[]; pcts: string[]; problems: string[] } {
   const names: (string | undefined)[] = ids.map(() => undefined); const pcts = ids.map(() => ''); const problems: string[] = [];
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean); let next = 0;
   if (lines.length > ids.length) problems.push(`Found ${lines.length} lines but there are ${ids.length} families.`);
   lines.slice(0, ids.length).forEach((line, n) => {
-    const cells = line.split(/\t|;|,/).map(c => c.trim()).filter(c => c !== '');
+    const cells = splitCells(line);
     const pct = (cells.pop() ?? '').replace(/%$/, '').trim();
     let idx = next; if (cells.length && /^fam-\d{2}$/i.test(cells[0])) { idx = ids.indexOf(cells.shift()!.toLowerCase()); if (idx < 0) { problems.push(`Line ${n + 1}: unknown family id.`); return; } } else next += 1;
     if (!RE.test(pct)) { problems.push(`Line ${n + 1}: "${pct}" is not a percentage (0 to 100, up to 4 decimals).`); return; }

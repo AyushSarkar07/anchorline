@@ -44,18 +44,21 @@ export class SmtpImapMailer implements Mailer {
         const lock = await c.getMailboxLock(box);
         try {
           const query: any = from.length === 0 ? { since } : from.length === 1 ? { since, from: from[0] } : { since, or: from.map(f => ({ from: f })) };
-          const uids = (await c.search(query, { uid: true })) || [];
-          for (const uid of uids.slice(-50)) {
-            const head = await c.fetchOne(String(uid), { envelope: true }, { uid: true });
-            const known = head && head.envelope?.messageId; if (known && opts.knownIds?.has(known)) continue;
+          const uids = ((await c.search(query, { uid: true })) || []).slice(-50);
+          // One round trip for every envelope, then download only the messages not already recorded.
+          const knownUid = new Set<number>();
+          if (uids.length && opts.knownIds?.size) for await (const h of c.fetch(uids.join(','), { envelope: true, uid: true }, { uid: true })) { const mid = h.envelope?.messageId; if (mid && opts.knownIds.has(mid)) knownUid.add(h.uid); }
+          for (const uid of uids) {
+            if (knownUid.has(uid)) continue;
             const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
             if (!msg || !msg.source) continue;
             const p = await simpleParser(msg.source);
-            const messageId = p.messageId || `<noid-${uid}@${this.cfg.imap.host}>`;
+            const messageId = p.messageId || `<noid-${box.replace(/[^A-Za-z0-9]/g, '')}-${uid}@${this.cfg.imap.host}>`;
             if (opts.knownIds?.has(messageId)) continue;
             this.uidByMessageId.set(messageId, { uid, box });
             const sender = p.from?.value?.[0]?.address ?? '';
-            const auth = p.headers.get('authentication-results');
+            // The receiving server's own header is the top one; a sender can add more below it, so only the first is trusted.
+            const rawAuth: any = p.headers.get('authentication-results'); const auth = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
             out.push({ messageId, inReplyTo: typeof p.inReplyTo === 'string' ? p.inReplyTo : undefined, from: sender, subject: p.subject ?? '', text: (p.text ?? '').slice(0, 20_000), date: p.date ?? new Date(), authResults: typeof auth === 'string' ? auth : auth ? JSON.stringify(auth) : undefined });
           }
         } finally { lock.release(); }

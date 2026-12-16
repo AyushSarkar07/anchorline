@@ -44,7 +44,12 @@ export function verifySender(m: InboundMail, allowed: string[]): { ok: boolean; 
   const ar = (m.authResults ?? '').toLowerCase();
   // A message relayed through a group or forwarder often fails SPF while its DKIM signature and DMARC still pass, so a single
   // failed check is not enough to drop it. It is refused when DMARC fails, or when nothing vouches for it and SPF or DKIM failed.
-  const pass = /dmarc=pass/.test(ar) || /dkim=pass/.test(ar); // an SPF pass alone does not vouch for the From address
+  // Only DMARC, or a DKIM pass for the sender's OWN domain (or a parent or child of it), vouches for the From address.
+  // A DKIM pass for some other domain, or an SPF pass, proves nothing about who "squad_1@..." really is.
+  const fromDomain = from.split('@')[1] ?? '';
+  const signers = [...ar.matchAll(/dkim=pass[^;]*?header\.(?:d|i)=@?([a-z0-9.\-]+)/g)].map(m => m[1]);
+  const alignedDkim = !!fromDomain && signers.some(d => d === fromDomain || fromDomain.endsWith('.' + d) || d.endsWith('.' + fromDomain));
+  const pass = /dmarc=pass/.test(ar) || alignedDkim;
   if (/dmarc=fail/.test(ar) || (!pass && /(spf|dkim)=(fail|softfail|permerror)/.test(ar))) return { ok: false, note: `Authentication-Results indicates a spoof/failed check (${ar.slice(0, 120)})` };
   return { ok: true, note: ar ? 'Sender permitted; mail authentication did not report a failure' : 'Sender permitted (no Authentication-Results header present)' };
 }
@@ -99,6 +104,9 @@ async function reply(ctx: AppContext, e: any, kind: string, subject: string, bod
   await ctx.db.query(`INSERT INTO emails_out(mode, kind, to_addr, subject, body_text, status, in_reply_to_email) VALUES ($6,$1,$2,$3,$4,'queued',$5)`, [`${kind}-${e.id}`, e.from_addr, subject, body, e.id, ctx.mode]);
 }
 
+/** Minutes to wait after the 1st, 2nd, ... failed attempt to read a message with the model. After the last, the sender is told. */
+const LLM_BACKOFF_MIN = [2, 5, 15, 30, 60];
+
 async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rejected' | 'ignored' | 'pending_llm'> {
   const finish = (status: string, classification: string, result: unknown, version?: number) =>
     ctx.db.query(`UPDATE emails_in SET status=$2, classification=$3, result=$4, policy_version=$5, processed_at=$6 WHERE id=$1`, [e.id, status, classification, JSON.stringify(result), version ?? null, ctx.now()]);
@@ -121,6 +129,8 @@ async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rej
     return 'applied';
   }
   if (!ctx.llm) { await finish('pending_llm', 'unclassified', { note: 'LLM not configured; will retry' }); await ackOnce(ctx, e); return 'pending_llm'; }
+  const prev = (e.result && typeof e.result === 'object' ? e.result : {}) as { attempts?: number; next_try?: string };
+  if (e.status === 'pending_llm' && prev.next_try && new Date(prev.next_try) > ctx.now()) return 'pending_llm'; // still backing off
   let cmd: EmailCommand;
   try {
     const r = await ctx.llm.structured<EmailCommand>({
@@ -132,7 +142,14 @@ async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rej
     await recordCost(ctx.db, { mode: ctx.mode, at: ctx.now(), category: 'llm', provider: r.model, quantity: r.usage.input_tokens + r.usage.output_tokens, unit: 'tokens', amount: c.amount, basis: c.basis, ref: `email:${e.id}` });
   } catch (err) {
     await recordError(ctx.db, ctx.mode, 'email.interpret', err, { email: e.id }, 'warn');
-    await finish('pending_llm', 'unclassified', { error: String((err as Error).message).slice(0, 200) });
+    const attempts = (prev.attempts ?? 0) + 1; const error = String((err as Error).message).slice(0, 200);
+    if (attempts > LLM_BACKOFF_MIN.length) {
+      await finish('rejected', 'llm_unavailable', { error, attempts });
+      await reply(ctx, e, 'policy-reject', subj, `Your message could not be read automatically after ${attempts} tries, so nothing was changed. Please send it again in a few minutes. PAUSE, RESUME and PAUSE AND CLOSE always work, because they do not need the language model.`);
+      return 'rejected';
+    }
+    const next_try = new Date(ctx.now().getTime() + LLM_BACKOFF_MIN[attempts - 1] * 60_000).toISOString();
+    await finish('pending_llm', 'unclassified', { error, attempts, next_try });
     await ackOnce(ctx, e);
     return 'pending_llm';
   }
@@ -144,7 +161,7 @@ async function processCommand(ctx: AppContext, e: any): Promise<'applied' | 'rej
   }
   const active = await getActivePolicy(ctx.db, ctx.mode);
   const conflicts = [...cmd.conflicts_with_fixed_rules];
-  if (FORBIDDEN.test(`${e.subject}\n${e.body}`)) conflicts.push('The e-mail refers to live trading, real money, margin or leverage, which are prohibited.');
+  if (FORBIDDEN.test(`${e.subject}\n${written || e.body}`)) conflicts.push('The e-mail refers to live trading, real money, margin or leverage, which are prohibited.');
   if (conflicts.length) {
     await finish('rejected', 'policy_change_conflict', { conflicts, active_version: active.version });
     await reply(ctx, e, 'policy-reject', subj, `Your instruction was NOT applied (active policy v${active.version} unchanged).\n\nIt conflicts with fixed pilot rules (paper trading only · max ${FIXED_RULES.MAX_STOCK_PCT}% in one stock · max ${FIXED_RULES.MAX_HOLD_TRADING_DAYS} trading-day holds · cash never negative):\n- ${conflicts.join('\n- ')}`);

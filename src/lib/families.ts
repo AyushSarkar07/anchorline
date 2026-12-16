@@ -138,7 +138,8 @@ export async function verifyAllocation(db: Db, who: { by: string; method: 'opera
   if (errors.length) return { ok: false, errors };
   const exists = await getVerification(db, st.version); if (exists) return { ok: true, version: st.version }; // already confirmed; changes nothing
   await db.tx(async t => {
-    await t.query(`INSERT INTO family_allocation_verifications(version, verified_by, method, source_note, email_id) VALUES ($1,$2,$3,$4,$5)`, [st.version, who.by, who.method, who.note.trim().slice(0, 500), who.emailId ?? null]);
+    const ins = await t.query<{ id: number }>(`INSERT INTO family_allocation_verifications(version, verified_by, method, source_note, email_id) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (version) DO NOTHING RETURNING id`, [st.version, who.by, who.method, who.note.trim().slice(0, 500), who.emailId ?? null]);
+    if (ins.length === 0) return; // someone confirmed at the same moment; nothing more to do
     await t.query(`INSERT INTO audit_events(mode, actor, action, entity, entity_id, detail) VALUES ('live',$1,'families.allocation_verified','families',$2,$3)`, [who.by, String(st.version), JSON.stringify({ method: who.method, note: who.note.trim().slice(0, 200), total: pctDisplay(st.total, 4) })]);
   });
   return { ok: true, version: st.version };
