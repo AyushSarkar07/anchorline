@@ -33,7 +33,7 @@ export async function OpsShell({ path, mode, session, title, sub, children }: { 
           <nav className="nav" aria-label="Main">{NAV.map(([href, label]) => { const on = path === href || (href !== '/ops' && path.startsWith(href)); return <a key={href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>{label}</a>; })}</nav>
           <div className="foot">
             <div>Environment: <b>{mode === 'demo' ? 'DEMO replay' : 'LIVE pilot'}</b></div>
-            {!session.demoOnly && <div><a href={`/mode?set=${mode === 'demo' ? 'live' : 'demo'}&next=${path}`}>Switch to {mode === 'demo' ? 'LIVE pilot' : 'DEMO replay'}</a></div>}
+            {!session.demoOnly && process.env.DEMO_ACCESS === '1' && <div><a href={`/mode?set=${mode === 'demo' ? 'live' : 'demo'}&next=${path}`}>Switch to {mode === 'demo' ? 'LIVE pilot' : 'DEMO replay'}</a></div>}
             <div><a href="/owner">Owner view</a> · <a href="/logout">Sign out</a></div>
           </div>
         </aside>

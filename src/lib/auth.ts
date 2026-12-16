@@ -37,7 +37,9 @@ export function decode(tok: string | undefined): Session | null {
 }
 export async function getSession(): Promise<Session | null> { return decode((await cookies()).get('al_session')?.value); }
 
+export const demoEnabled = () => process.env.DEMO_ACCESS === '1';
 export async function getMode(session: Session | null): Promise<Mode> {
+  if (!demoEnabled()) return 'live'; // production: the dashboard is always the live pilot
   if (session?.demoOnly) return 'demo';
   const m = (await cookies()).get('al_mode')?.value;
   return m === 'demo' ? 'demo' : 'live';

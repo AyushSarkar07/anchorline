@@ -76,21 +76,6 @@ export default async function Overview() {
       <Table head={['When', 'Ticker', 'News', 'Decision', 'Score', 'Status']} right={[4]} empty="No opportunities evaluated yet. Rejected and watched items appear here too."
         rows={recent.map((r: any) => [<Time key="t" d={r.created_at} />, <b key="k">{r.ticker}</b>, <a key="h" href={`/ops/ledger/${r.id}`}>{r.headline}</a>, <Status key="d" s={r.decision} />, <span className="num" key="s">{Number(r.score).toFixed(3)}</span>, <Status key="st" s={r.status} />])} />
 
-      <h2>Automation</h2>
-      <div className="grid g2">
-        <div>
-          <p>{mode === 'demo' ? 'The demo replay is script-driven; the scheduler is not used.' : <><b>{ran} of {jobs.length}</b> scheduled workflows have run at least once; <b className={jobFailures ? 'neg' : ''}>{jobFailures}</b> run{jobFailures === 1 ? '' : 's'} failed.</>}</p>
-          <details open={mode === 'live' && (jobFailures > 0 || ran < jobs.length)}><summary style={{ cursor: 'pointer', minHeight: 32 }}>Workflow detail</summary>
-            <Table head={['Workflow', 'Last success', 'OK', 'Failed']} right={[2, 3]} empty="No workflows." tools={false} name="Workflows"
-              rows={jobs.map(j => [j.label, j.last_ok ? <Time key="a" d={j.last_ok} /> : <span key="b" className="muted">{mode === 'demo' ? 'n/a (replay)' : 'never'}</span>, <span className="num" key="c">{j.ok}</span>, <span key="d" className={`num ${j.failed ? 'neg' : ''}`}>{j.failed}</span>])} /></details>
-        </div>
-        <div>
-          <h3>Fixed pilot rules (cannot be changed by e-mail)</h3>
-          <ul><li>Paper trading only, never a live endpoint</li><li>Max {FIXED_RULES.MAX_STOCK_PCT}% of equity in any one stock</li><li>Every position sold within {FIXED_RULES.MAX_HOLD_TRADING_DAYS} trading days</li><li>Cash never negative; no margin</li></ul>
-          <h3 style={{ marginTop: 14 }}>Latest errors</h3>
-          {errs.length ? <ul>{errs.map((e: any, i: number) => <li key={i}><Pill kind={e.severity === 'warn' ? 'mid' : 'bad'}>{e.severity}</Pill> {e.component}: {String(e.message).slice(0, 110)}</li>)}</ul> : <div className="muted">No errors recorded.</div>}
-        </div>
-      </div>
     </OpsShell>
   );
 }
