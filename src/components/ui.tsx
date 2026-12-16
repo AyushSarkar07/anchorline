@@ -45,7 +45,7 @@ export function Bar({ pct, cap, kind }: { pct: number; cap?: number; kind?: 'war
 /** Honest line chart: needs real points, titled, axis-labelled, period stated. */
 export function LineChart({ title, yLabel, xLabel, points, baseline, fmt = (v: number) => v.toFixed(0), note }: { title: string; yLabel: string; xLabel: string; points: { x: Date; y: number }[]; baseline?: { y: number; label: string }; fmt?: (v: number) => string; note?: string }) {
   if (points.length < 2) return <div className="chart"><h3>{title}</h3><Empty>Not enough snapshots yet to draw a curve ({points.length} recorded). Snapshots are taken every 10 minutes while the US market is open.</Empty></div>;
-  const W = 760, H = 260, L = 96, R = 16, T = 14, B = 50;
+  const W = 760, H = 270, L = 96, R = 16, T = 32, B = 50;
   const xs = points.map(p => p.x.getTime()); const ys = points.map(p => p.y).concat(baseline ? [baseline.y] : []);
   const x0 = Math.min(...xs), x1 = Math.max(...xs); let y0 = Math.min(...ys), y1 = Math.max(...ys); // Honest axis: never zoom into noise. Keep at least a ±0.75% band around the baseline (or the data's own centre).
   const mid = baseline ? baseline.y : (y0 + y1) / 2; const minHalf = Math.abs(mid) * 0.0075;
@@ -57,7 +57,7 @@ export function LineChart({ title, yLabel, xLabel, points, baseline, fmt = (v: n
     <div className="chart"><h3>{title}</h3>
       <div className="plot"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
         {ticks.map((t, i) => <g key={i}><line x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} stroke="#e7dfcb" /><text x={L - 8} y={Y(t) + 4} textAnchor="end" fontSize="11" fill="#6b7280" fontFamily="var(--mono)">{fmt(t)}</text></g>)}
-        {baseline && <g><line x1={L} x2={W - R} y1={Y(baseline.y)} y2={Y(baseline.y)} stroke="#b87333" strokeDasharray="5 4" /><text x={W - R} y={Y(baseline.y) - 5} textAnchor="end" fontSize="11" fill="#8f5726">{baseline.label}</text></g>}
+        {baseline && <g><line x1={L} x2={W - R} y1={Y(baseline.y)} y2={Y(baseline.y)} stroke="#b87333" strokeDasharray="5 4" /><line x1={L} x2={L + 26} y1={13} y2={13} stroke="#b87333" strokeDasharray="5 4" /><text x={L + 34} y={17} fontSize="11.5" fill="#8f5726">{baseline.label}</text></g>}
         <path d={path} fill="none" stroke="#13294b" strokeWidth="2" />
         {points.length <= 60 && points.map((p, i) => <circle key={i} cx={X(p.x.getTime())} cy={Y(p.y)} r="3" fill="#13294b"><title>{`${fmtIST(p.x)}: ${fmt(p.y)}`}</title></circle>)}
         <text x={L} y={H - 24} fontSize="11" fill="#6b7280">{fmtIST(points[0].x)}</text><text x={W - R} y={H - 24} fontSize="11" textAnchor="end" fill="#6b7280">{fmtIST(points[points.length - 1].x)}</text>
