@@ -43,7 +43,7 @@ export default async function Families({ searchParams }: { searchParams: Promise
       {e && <div className="banner err" role="alert"><b>Nothing was saved.</b> {e}</div>}
       {st.placeholder
         ? <div className="banner demo" role="note"><b>ILLUSTRATIVE ALLOCATION.</b> Actual client ownership data has not been supplied, so every family is shown an equal 1/14 share ({pctDisplay(fams[0]?.share ?? { num: 1n, den: 14n }, 4)}% when rounded). The stored value is the exact fraction 1/14, so the 14 shares total exactly 100%. Family dashboards label these figures illustrative until real percentages are saved below.</div>
-        : <div className="banner info" role="note"><Pill kind="ok">VERIFIED ALLOCATION</Pill> Version {st.version}, saved {upd?.t ? fmtIST(upd.t) : ''}. Total exactly 100.0000% across {FAMILY_COUNT} families.</div>}
+        : <div className="banner info" role="note"><Pill kind="ok">RECORDED ALLOCATION</Pill> Version {st.version}, saved {upd?.t ? fmtIST(upd.t) : ''}. Total exactly 100.0000% across {FAMILY_COUNT} families.</div>}
       {!canEdit && <div className="banner warn">{session.demoOnly ? 'Demonstration sessions cannot change real allocations.' : 'Allocations can only be changed on the live pilot.'}</div>}
       <p><Pill kind={st.placeholder ? 'mid' : 'ok'}>{st.placeholder ? 'Illustrative' : 'Real'}</Pill> {st.message}</p>
       <h2>Edit ownership</h2>

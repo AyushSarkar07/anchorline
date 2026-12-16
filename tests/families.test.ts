@@ -64,7 +64,7 @@ describe('family allocations: who may edit', () => {
 describe('family allocations: saving, audit and atomicity', () => {
   it('a valid save stores exact values, flips to verified, bumps the version and writes audit records with before/after', async () => {
     const e = await makeEnv(); const r = await saveRealAllocations(e.ctx.db, KARTHIK, realRows()); expect(r).toEqual({ ok: true, version: 1 });
-    const st = await validateAllocations(e.ctx.db); expect(st.placeholder).toBe(false); expect(st.ok).toBe(true); expect(st.version).toBe(1); expect(st.message).toMatch(/Verified/);
+    const st = await validateAllocations(e.ctx.db); expect(st.placeholder).toBe(false); expect(st.ok).toBe(true); expect(st.version).toBe(1); expect(st.message).toMatch(/Recorded/);
     const f = await getFamilies(e.ctx.db); expect(f[2].name).toBe('Mehta Family'); expect(isWhole(sumFrac(f.map(x => x.share)))).toBe(true);
     const h = await allocationHistory(e.ctx.db); expect(h[0]).toMatchObject({ version: 1, actor: 'karthik', kind: 'save', success: true });
     expect(h[0].before[2]).toMatchObject({ id: 'fam-03', name: 'Family 03', num: '1', den: '14' }); expect(h[0].after[2]).toMatchObject({ id: 'fam-03', name: 'Mehta Family', pct: '9.2500' });

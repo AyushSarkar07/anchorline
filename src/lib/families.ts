@@ -86,7 +86,7 @@ export async function validateAllocations(db: Db): Promise<AllocationStatus> {
   const placeholder = fams.length === 0 || fams.some(f => f.placeholder); const ok = fams.length === FAMILY_COUNT && isWhole(total);
   const version = Math.max(0, ...fams.map(f => f.version));
   const message = !fams.length ? 'No family allocations configured' : !ok ? `Allocations total ${pctDisplay(total, 4)}% across ${fams.length} families (must be exactly 100% across ${FAMILY_COUNT})`
-    : placeholder ? 'ILLUSTRATIVE: equal 1/14 shares. Actual client ownership data has not been supplied.' : `Verified allocations (version ${version}): 14 families, total exactly 100%`;
+    : placeholder ? 'ILLUSTRATIVE: equal 1/14 shares. Actual client ownership data has not been supplied.' : `Recorded allocations (version ${version}): 14 families, total exactly 100%`;
   return { ok, total, totalLabel: `${pctDisplay(total, 4)}%`, placeholder, version, count: fams.length, message };
 }
 
