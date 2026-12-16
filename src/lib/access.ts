@@ -16,6 +16,9 @@ export function rolesFor(pathname: string, publicReview: boolean): AccessRole[] 
   if (pathname === '/family' || pathname.startsWith('/family/')) return ['family', 'auditor', ...v];
   return [];
 }
+/** Where /review may send a visitor: only these exact dashboard pages, never an arbitrary address. */
+const REVIEW_PAGES = ['/ops', '/ops/ledger', '/ops/portfolio', '/ops/sources', '/ops/risk', '/ops/costs', '/owner', '/family'];
+export const safeNext = (next: string | null | undefined): string => (next && REVIEW_PAGES.includes(next) ? next : '/ops');
 export const homeFor = (r: AccessRole) => (r === 'karthik' || r === 'viewer' || r === 'auditor' ? '/ops' : r === 'anand' ? '/owner' : '/family');
 /** The viewer and the auditor are shown ONE clearly-labelled sample family; real family isolation is unchanged for everyone else. */
 export const VIEWER_SAMPLE_FAMILY = 'fam-01';

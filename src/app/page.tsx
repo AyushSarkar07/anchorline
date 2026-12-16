@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getSession, homeFor, publicReviewEnabled } from '@/lib/auth';
 import { FIXED_RULES } from '@/lib/policy';
+import { landingFacts } from '@/lib/landing';
 
 const STEPS: [string, string][] = [
   ['News discovered', 'Filings, wires and central-bank releases are fetched, de-duplicated and stored with their original link and timestamps.'],
@@ -16,8 +17,25 @@ const STEPS: [string, string][] = [
 export default async function Home() {
   const s = await getSession();
   if (s) redirect(homeFor(s.role));
+  const f = await landingFacts();
+  const go = (path: string) => (publicReviewEnabled() ? `/review?next=${encodeURIComponent(path)}` : '/login');
+  const INDEX: [string, string, string, string, string][] = [
+    ['Decision Ledger', 'Every decision with its news, reasoning, score and risk checks.', f ? `${f.decisions} decisions` : '', '/ops/ledger', '01'],
+    ['Portfolio', 'Positions, cash, returns and the equity curve.', f ? `${f.open} open · ${f.trades} trades` : '', '/ops/portfolio', '02'],
+    ['Source Intelligence', 'How far each news source is trusted, and how that changed.', f ? `${f.sources} sources` : '', '/ops/sources', '03'],
+    ['Risk Monitor', 'Positions against the cap, exit countdowns, rules re-checked from the records.', f ? `${f.passing} of ${f.total} hold` : '', '/ops/risk', '04'],
+    ['Owner view', 'The one-page answer for Mr Anand.', '', '/owner', '05'],
+  ];
   return (
     <div className="land">
+      {f && (
+        <div className="live-bar" role="status">
+          <span><i className="dot" aria-hidden="true" />Live paper pilot</span>
+          {f.cycleMinutes !== null && <span>Last cycle {f.cycleMinutes === 0 ? 'under a minute' : `${f.cycleMinutes} min`} ago</span>}
+          <span>{f.passing} of {f.total} rules hold</span>
+          <a href="/status">System status</a>
+        </div>
+      )}
       <a className="skip" href="#main">Skip to content</a>
       <header className="land-nav">
         <div className="brand"><span className="anchor">⚓</span>ANCHORLINE</div>
@@ -26,9 +44,10 @@ export default async function Home() {
       <main id="main">
         <section className="land-hero" aria-labelledby="h1">
           <div>
+            <p className="eyebrow">Autonomous paper-trading operations</p>
             <h1 id="h1">Every decision has a signal. Every signal has a reason.</h1>
             <p className="lede">ANCHORLINE, The Signal Ledger, is the autonomous paper-trading system built for Anchorline Capital, a family office in Coimbatore. It reads the news before the US market opens, trades only when the evidence is there, and records every step so Karthik can audit the night in the morning.</p>
-            <div className="actions"><a className="btn primary" href={publicReviewEnabled() ? '/review' : '/login'}>{publicReviewEnabled() ? 'Open the live dashboard (read-only)' : 'Sign in to the ledger'}</a>{publicReviewEnabled() && <a className="btn line" href="/login">Sign in</a>}<a className="btn line" href="#trace">See how a decision is traced</a></div>
+            <div className="actions"><a className="btn primary" href={publicReviewEnabled() ? '/review' : '/login'}>{publicReviewEnabled() ? 'Open the live dashboard' : 'Sign in to the ledger'}</a><a className="btn line" href="#trace">See how a decision is traced</a></div>
           </div>
           <dl className="facts" aria-label="The pilot at a glance">
             <div><dt>Capital</dt><dd>${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} paper</dd></div>
@@ -36,6 +55,14 @@ export default async function Home() {
             <div><dt>US session in India</dt><dd>8:00 PM – 2:30 AM IST</dd></div>
             <div><dt>Target</dt><dd>{FIXED_RULES.TARGET_COMPLETED_TRADES} completed trades, never forced</dd></div>
           </dl>
+        </section>
+        <p className="strip" aria-label="Sources it reads">Reads · SEC Form 8-K · Alpaca news · PR Newswire · Federal Reserve · US BLS</p>
+        <section className="land-sec" id="browse" aria-labelledby="h-browse">
+          <h2 id="h-browse">Browse the live dashboards</h2>
+          <p>Read-only and open to anyone. Every figure comes from the broker or the database.</p>
+          <ol className="index">{INDEX.map(([name, desc, count, path, n]) => (
+            <li key={name}><a href={go(path)}><span className="n">{n}</span><span><b>{name}</b><span className="d">{desc}</span></span><span className="c">{count}</span><span className="go" aria-hidden="true">→</span></a></li>
+          ))}</ol>
         </section>
         <section className="land-sec" id="trace" aria-labelledby="h-trace">
           <h2 id="h-trace">One trade, traced from headline to lesson</h2>
@@ -62,7 +89,7 @@ export default async function Home() {
         </section>
         <section className="land-sec" aria-labelledby="h-honest">
           <h2 id="h-honest">What is real and what is not</h2>
-          <p>The pilot runs on an Alpaca paper account from 14 to 18 December 2026 with ${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} of simulated capital. Sessions that ended before launch are disclosed and left empty. A quiet day is a valid, explained outcome. The 20-trade target is displayed as a count and never forced. Costs that cannot be measured read “Not configured”, never $0. A replay of the system on a simulated broker is available behind sign-in, watermarked DEMO and never mixed with live records.</p>
+          <p>The pilot runs on an Alpaca paper account from 14 to 18 December 2026 with ${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} of simulated capital. Every figure on the dashboards comes from the broker or the database. A quiet day is a valid, explained outcome, and the {FIXED_RULES.TARGET_COMPLETED_TRADES}-trade target is shown as a count and never forced.</p>
         </section>
       </main>
       <footer className="land-foot"><span>ANCHORLINE · The Signal Ledger</span><span>Paper trading only. No real money is traded.</span></footer>

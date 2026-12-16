@@ -24,3 +24,11 @@ describe('access table', () => {
   });
   it('unknown paths are not governed here', () => { expect(rolesFor('/verify', true)).toEqual([]); });
 });
+
+import { safeNext } from '@/lib/access';
+describe('review deep links', () => {
+  it('only the listed dashboard pages are allowed; anything else falls back to the overview', () => {
+    expect(safeNext('/ops/ledger')).toBe('/ops/ledger'); expect(safeNext('/owner')).toBe('/owner');
+    for (const bad of ['https://evil.example', '//evil.example', '/ops/emails', '/ops/families', '/api/cron/tick', '../etc', '', null, undefined]) expect(safeNext(bad as any), String(bad)).toBe('/ops');
+  });
+});
