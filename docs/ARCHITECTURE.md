@@ -52,3 +52,40 @@ Verify sender ∈ `COMMAND_SENDERS` and `Authentication-Results` shows no spf/dk
 ## Schema
 
 See `db/migrations/001_init.sql`. Live and demo rows share tables, separated by a `mode` column (also on `policy_versions`, `emails_in`, `emails_out`).
+
+## Component map
+
+```
+ GitHub timer / cron  ->  /api/cron/tick  ->  tick(): claims (job, slot) rows in Postgres
+                                                   |
+   news adapters (Alpaca news, SEC 8-K, PR Newswire, Fed, BLS)  ->  ingest  ->  news_events
+   news_events  ->  analyse (Gemini, JSON only, capped per day)  ->  opportunities (score, reasons)
+   opportunities  ->  decide: score, then the risk engine (20+ checks, fails closed, link must open)  ->  paper order (Alpaca)
+   Alpaca  ->  reconcile (the broker is the source of truth)  ->  trades, fills  ->  snapshots  ->  dashboards
+   exits: deadline, exposure guard, stop, take-profit, PAUSE AND CLOSE  ->  paper sell  ->  learn (source reliability)
+   mailbox (IMAP)  ->  emailcmd: verify sender, strip quotes, parse, apply or answer  ->  policy_versions  +  reply (SMTP)
+   daily report 7:30 PM IST  ->  squad_1@pg27.mesaschool.co
+```
+
+## What happens when something goes wrong
+
+| Situation | What the system does | Where it is shown or tested |
+|---|---|---|
+| A news feed blocks us (HTTP 403, 404, timeout) | That feed is skipped and logged; every other feed still runs. A feed that blocks every automated client is not polled | System Activity |
+| The language model is down or returns bad JSON (HTTP 503) | Retried; if it still fails the event stays unanalysed and is tried again on the next tick. No analysis means no trade | `tests/lib.test.ts` (Gemini adapter) |
+| The daily model-call cap is reached | Analysis stops for the day and says so; exits and reports still run | `tests/hardening.test.ts` |
+| The news link behind an opportunity does not open | The risk engine refuses the entry (fails closed). No link, no order | `tests/hardening.test.ts` |
+| The risk engine cannot decide (missing price, unknown trust) | The check counts as failed and nothing is ordered | `tests/risk.test.ts` |
+| The broker rejects an order | Recorded as rejected, with no phantom position. Fills only ever come from the broker's own order record | `tests/pipeline.test.ts` |
+| A position reaches its deadline, or drifts above 9.5% of equity | Sold at the next tick, whatever the news says | `tests/risk.test.ts`, `tests/hardening.test.ts` |
+| Karthik's e-mail is ambiguous | No change; the reply asks one specific question | `tests/email.test.ts` |
+| Karthik asks for something the fixed rules forbid (live trading, margin, more than 10%) | Rejected with the reason; the active policy is unchanged | `tests/email.test.ts` |
+| Karthik writes something that is not a rule change (a question, a greeting) | Recorded and answered from the stored records; nothing changes | `tests/inbound.test.ts` |
+| A reply quotes our own report, has a signature, or the command is only in the subject | The quoted history and signature are ignored; the command is still read | `tests/inbound.test.ts` |
+| The mail was already opened, or went to spam | The mailbox read covers the last three days, seen or not, inbox and spam, and skips Message-IDs already stored | `tests/inbound.test.ts` |
+| Mail from anyone else, or a failed DMARC check | Recorded as unauthorised, no reply, no effect | `tests/email.test.ts`, `tests/inbound.test.ts` |
+| Karthik says PAUSE, RESUME or PAUSE AND CLOSE | Exact commands, no model needed; new entries stop at once, and PAUSE AND CLOSE sells everything at the next tick | `tests/hardening.test.ts` |
+| An outgoing e-mail fails | Marked failed and retried by the outbox without duplicating | `tests/email.test.ts` |
+| A tick runs twice, or the worker restarts mid-order | Each (job, slot) is claimed once in the database, and a pending order is found again by its client order id, so nothing runs or is ordered twice | `tests/pipeline.test.ts` |
+| The scheduler stops or a job hangs | A job still "running" after 10 minutes is marked abandoned; a gap of more than 12 minutes in market hours sends an alert e-mail | `src/engine/scheduler.ts`, `/status` |
+| The database cannot be reached | Pages show an error state and `/status` says so; nothing is ordered | `src/app/error.tsx`, `/status` |
