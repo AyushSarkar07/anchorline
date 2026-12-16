@@ -160,4 +160,4 @@ td a{display:inline-block;padding:5px 0}
     @keyframes thread{to{transform:scaleY(1)}}
   }
 }
-
+.land .facts .muted-d{color:#93a3bd;font-size:.62em;font-family:var(--sans);letter-spacing:0;margin-left:2px}

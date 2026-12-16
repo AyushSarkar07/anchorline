@@ -48,17 +48,27 @@ export default async function Home() {
           <div>
             <p className="eyebrow">Autonomous paper-trading operations</p>
             <h1 id="h1">Every decision has a signal. Every signal has a reason.</h1>
-            <p className="lede">ANCHORLINE, The Signal Ledger, is the autonomous paper-trading system built for Anchorline Capital, a family office in Coimbatore. It reads the news before the US market opens, trades only when the evidence is there, and records every step so Karthik can audit the night in the morning.</p>
-            <div className="actions"><a className="btn primary" href={publicReviewEnabled() ? '/review' : '/login'}>{publicReviewEnabled() ? 'Open the live dashboard' : 'Sign in to the ledger'}</a><a className="btn line" href="#trace">See how a decision is traced</a></div>
+            <p className="lede">Anchorline is a paper-trading pilot for a family office in Coimbatore. It reads the news, buys US stocks only when the evidence is there, and sells every position within three trading days. Each trade keeps its reason and its source.</p>
+            <div className="actions"><a className="btn primary" href={publicReviewEnabled() ? '/review' : '/login'}>{publicReviewEnabled() ? 'Open the live dashboard' : 'Sign in to the ledger'}</a><a className="btn line" href="/verify">How to verify</a></div>
           </div>
-          <dl className="facts" aria-label="The pilot at a glance">
-            <div><dt>Capital</dt><dd>${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} paper</dd></div>
-            <div><dt>Pilot window</dt><dd>14 – 23 December 2026</dd></div>
-            <div><dt>US session in India</dt><dd>8:00 PM – 2:30 AM IST</dd></div>
-            <div><dt>Target</dt><dd>{FIXED_RULES.TARGET_COMPLETED_TRADES} completed trades, never forced</dd></div>
-          </dl>
+          {f && f.equity !== null ? (
+            <dl className="facts" aria-label="The pilot right now">
+              <div><dt>The pilot right now</dt><dd className="num">${Math.round(f.equity).toLocaleString('en-US')} {f.returnPct !== null && <span className="muted-d">{f.returnPct >= 0 ? '+' : ''}{f.returnPct.toFixed(2)}%</span>}</dd></div>
+              <div><dt>Completed trades</dt><dd className="num">{f.completed} <span className="muted-d">of {f.target}, never forced</span></dd></div>
+              <div><dt>Open positions</dt><dd className="num">{f.open}{f.cashPct !== null && <span className="muted-d"> · {f.cashPct.toFixed(0)}% cash</span>}</dd></div>
+              <div><dt>Largest position</dt><dd className="num">{f.largestPct !== null ? `${f.largestPct.toFixed(1)}%` : 'none'} <span className="muted-d">of the {FIXED_RULES.MAX_STOCK_PCT}% cap</span></dd></div>
+              <div><dt>Rules holding</dt><dd className="num">{f.passing} of {f.total}</dd></div>
+              <div><dt>Pilot window</dt><dd>14 – 23 December 2026 <span className="muted-d">· paper money only</span></dd></div>
+            </dl>
+          ) : (
+            <dl className="facts" aria-label="The pilot at a glance">
+              <div><dt>Capital</dt><dd>${FIXED_RULES.STARTING_CAPITAL.toLocaleString()} paper</dd></div>
+              <div><dt>Pilot window</dt><dd>14 – 23 December 2026</dd></div>
+              <div><dt>Target</dt><dd>{FIXED_RULES.TARGET_COMPLETED_TRADES} completed trades, never forced</dd></div>
+            </dl>
+          )}
         </section>
-        <p className="strip" aria-label="Sources it reads">Reads · SEC Form 8-K · Alpaca news · PR Newswire · Federal Reserve · US BLS</p>
+        <p className="strip" aria-label="Sources it reads">Reads · SEC Form 8-K · Alpaca news · PR Newswire · Federal Reserve</p>
         <section className="land-sec" id="browse" aria-labelledby="h-browse">
           <h2 id="h-browse">Browse the live dashboards</h2>
           <p>Open to anyone. Every figure comes from the broker or the database.</p>
