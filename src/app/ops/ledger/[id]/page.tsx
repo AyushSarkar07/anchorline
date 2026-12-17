@@ -3,8 +3,9 @@ import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { OpsShell } from '@/components/Shell';
 import { Table, Status, Time, Usd, Pct, KV, ext, Pill } from '@/components/ui';
-import { SignalSpine } from '@/components/SignalSpine';
-import { spineStages } from '@/lib/spine';
+import { SignalSpine, MiniSpine } from '@/components/SignalSpine';
+import { splitChecks, humanDetail } from '@/lib/checks';
+import { spineStages, spineSummary } from '@/lib/spine';
 import { holdingRemaining } from '@/lib/metrics';
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,7 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
   return (
     <OpsShell path="/ops/ledger" mode={mode} session={session} title={`${o.ticker}: ${ev.headline.slice(0, 90)}${ev.headline.length > 90 ? '…' : ''}`} sub={<>Opportunity {o.id}{tr && <> · Trade <b>{tr.id}</b></>} · decided under policy <b>v{o.policy_version}</b> · <a href="/ops/ledger">← all decisions</a></>}>
       <div className="trail"><aside className="trail-spine"><h2>Signal path</h2><SignalSpine stages={stages} narrow /></aside><div className="trail-body">
+      <details className="trail-mobile"><summary><span>Signal path</span><MiniSpine stages={stages} /><em>{spineSummary(stages)}</em></summary><SignalSpine stages={stages} narrow title="Signal path, every stage" /></details>
 
       <h2>1 · News discovered</h2>
       <KV rows={[
@@ -55,7 +57,7 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
       <p className="muted">Source reliability at decision time: {Object.entries(o.source_trust as Record<string, number>).map(([s, v]) => `${names[s] ?? s} ${Number(v).toFixed(2)}`).join(' · ')}. Credit split: {Object.entries(o.contributions as Record<string, number>).map(([s, v]) => `${names[s] ?? s} ${(Number(v) * 100).toFixed(0)}%`).join(' · ')}.</p>
 
       <h2>4 · Risk validation by the independent engine {risk && <Pill kind={risk.approved ? 'ok' : 'bad'}>{risk.approved ? 'approved' : 'blocked'}</Pill>}</h2>
-      {risk ? (<><ul className="checks" style={{ listStyle: 'none', paddingLeft: 0 }}>{(risk.checks as any[]).map((c, i) => <li key={i} className={c.passed ? 'ok' : 'no'}><b>{c.name.replace(/_/g, ' ')}</b>, {c.detail}</li>)}</ul>
+      {risk ? (<><ul className="checks" style={{ listStyle: 'none', paddingLeft: 0 }}>{(risk.checks as any[]).map((c, i) => { const ne = splitChecks(risk.checks).notEvaluated.includes(c); return <li key={i} className={c.passed ? 'ok' : ne ? 'skip' : 'no'}><b>{c.name.replace(/_/g, ' ')}</b>{ne ? ', not evaluated (no permissible size): ' : ', '}{humanDetail(c.detail)}</li>; })}</ul>
         <p className="muted">Sized {risk.qty} shares · est. ${Number(risk.est_notional).toFixed(2)} · projected single-stock exposure {Number(risk.projected_exposure_pct).toFixed(2)}% (cap 10%).</p></>)
         : <div className="muted">{o.decision === 'TRADE' ? 'Awaiting risk evaluation.' : `Not sent to the risk engine: decision was ${o.decision}.`}</div>}
 
@@ -69,7 +71,7 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
         ['Trade ID / status', <span key="a"><b>{tr.id}</b> <Status s={tr.status} /></span>],
         ['Allocation at entry', <Pct key="b" v={tr.allocation_pct != null ? Number(tr.allocation_pct) : null} signed={false} />],
         ['Entry', <span key="c">{Number(tr.entry_qty)} @ <Usd v={Number(tr.entry_price)} /> on <Time d={tr.entry_at} /></span>],
-        ['Mandatory exit deadline', <span key="d"><Time d={tr.deadline_at} /> <span className="muted">{holdingRemaining(tr.deadline_at, new Date()).label}</span></span>],
+        ['Mandatory exit deadline', <span key="d"><Time d={tr.deadline_at} /> <span className="muted">{tr.status === 'closed' ? `closed ${new Date(tr.exit_at).toISOString().slice(0, 10)}, before the deadline` : holdingRemaining(tr.deadline_at, new Date()).label}</span></span>],
         ['Policy version at execution', `v${tr.policy_version}`],
         ['Invalidation', tr.invalidation ?? 'n/a'],
       ]} /> : <div className="muted">{tr ? 'The order has not produced a filled position.' : 'No position was opened.'}</div>}

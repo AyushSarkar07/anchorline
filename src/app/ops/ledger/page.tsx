@@ -5,12 +5,13 @@ import { Status, Usd } from '@/components/ui';
 import { MiniSpine } from '@/components/SignalSpine';
 import { fmtIST } from '@/lib/calendar';
 import { loadFeed, type FeedItem } from '@/lib/feed';
+import { splitChecks, humanDetail } from '@/lib/checks';
 export const dynamic = 'force-dynamic';
 
 const lag = (a: Date | null, b: Date) => (a ? Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000)) : null);
 
 function Entry({ f }: { f: FeedItem }) {
-  const failed = (f.risk?.checks ?? []).filter(c => !c.passed);
+  const { blocking: failed, notEvaluated } = splitChecks(f.risk?.checks);
   return (
     <li className={`le d-${f.decision.toLowerCase()}`}>
       <details>
@@ -26,15 +27,15 @@ function Entry({ f }: { f: FeedItem }) {
         </summary>
         <div className="le-body">
           <div className="le-cols">
-            <section><h4>The news</h4>
+            <section><p className="lbl">The news</p>
               <dl><dt>Published</dt><dd className="mono">{f.publishedAt ? fmtIST(f.publishedAt) : 'n/a'}</dd><dt>Discovered</dt><dd className="mono">{fmtIST(f.discoveredAt)}{lag(f.publishedAt, f.discoveredAt) != null && <span className="muted"> · {lag(f.publishedAt, f.discoveredAt)} min later</span>}</dd><dt>Source</dt><dd>{f.source}</dd><dt>Original</dt><dd><a href={f.url} target="_blank" rel="noopener noreferrer">open the story<span className="sr-only"> (opens in a new tab)</span> ↗</a></dd></dl></section>
-            <section><h4>AI interpretation</h4>
+            <section><p className="lbl">AI interpretation</p>
               {f.ai ? <><p>{f.ai.what_happened}</p><p className="muted">Reading: <b>{f.ai.expected_direction ?? 'n/a'}</b>{f.ai.materiality != null && <> · materiality {Number(f.ai.materiality).toFixed(2)}</>} · recommends <b>{f.ai.recommended_action ?? 'n/a'}</b></p></> : <p className="muted">Not analysed yet.</p>}
               {f.reasons.length > 0 && <ul className="why">{f.reasons.slice(0, 3).map((r, i) => <li key={i}>{r}</li>)}</ul>}</section>
-            <section><h4>Risk result</h4>
+            <section><p className="lbl">Risk result</p>
               {f.risk ? (f.risk.approved
                 ? <p><span className="tick ok" aria-hidden="true">●</span> Approved. {f.risk.checks.length} checks passed{f.risk.qty ? <>, sized at <b className="mono">{f.risk.qty}</b> shares</> : null}.</p>
-                : <><p><span className="tick bad" aria-hidden="true">✕</span> Blocked by {failed.length} check{failed.length === 1 ? '' : 's'}:</p><ul className="why">{failed.map((c, i) => <li key={i}><b>{c.name.replace(/_/g, ' ')}</b> {c.detail}</li>)}</ul></>)
+                : <><p><span className="tick bad" aria-hidden="true">✕</span> Blocked by {failed.length} check{failed.length === 1 ? '' : 's'}:</p><ul className="why">{failed.map((c, i) => <li key={i}><b>{c.name.replace(/_/g, ' ')}</b> {humanDetail(c.detail)}</li>)}</ul>{notEvaluated.length > 0 && <p className="muted" style={{ fontSize: 12.5 }}>Not evaluated, because no permissible size existed: {notEvaluated.map(c => c.name.replace(/_/g, ' ')).join(', ')}.</p>}</>)
                 : <p className="muted">{f.decision === 'TRADE' ? 'Waiting for the risk engine.' : `Not sent to the risk engine: the decision was ${f.decision}.`}</p>}</section>
           </div>
           <ol className="ladder" aria-label="From recommendation to completed trade">{f.ladder.map(l => <li key={l.label} className={l.on ? 'on' : ''}><span className="rung" aria-hidden="true">{l.on ? '●' : '○'}</span><b>{l.label}</b><span>{l.detail}</span></li>)}</ol>

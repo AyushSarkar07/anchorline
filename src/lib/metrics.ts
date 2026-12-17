@@ -89,7 +89,7 @@ export async function pilotSessions(db: Db, mode: Mode, now: Date, cal: TradingC
 }
 
 export async function costSummary(db: Db, mode: Mode, pilotDays: number) {
-  const byDay = await db.query<any>(`SELECT day, category, basis, SUM(amount) AS amount, SUM(quantity) AS qty, COUNT(*)::int AS n FROM cost_records WHERE mode=$1 GROUP BY day, category, basis ORDER BY day DESC, category`, [mode]);
+  const byDay = await db.query<any>(`SELECT to_char(day, 'YYYY-MM-DD') AS day, category, basis, SUM(amount) AS amount, SUM(quantity) AS qty, COUNT(*)::int AS n FROM cost_records WHERE mode=$1 GROUP BY day, category, basis ORDER BY day DESC, category`, [mode]);
   const totals = await db.query<any>(`SELECT basis, SUM(amount) AS amount, COUNT(*)::int AS n, COUNT(*) FILTER (WHERE amount IS NULL)::int AS unknown FROM cost_records WHERE mode=$1 GROUP BY basis`, [mode]);
   const completed = await db.one<any>(`SELECT COUNT(*)::int AS n FROM trades WHERE mode=$1 AND status='closed'`, [mode]);
   const events = await db.one<any>(`SELECT COUNT(*)::int AS n FROM analyses WHERE mode=$1`, [mode]);

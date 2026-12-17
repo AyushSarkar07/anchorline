@@ -9,7 +9,7 @@ const ist = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2
 /** Sources as a field of points: across = events evaluated (square-root scale), up = current reliability, size = confidence in that estimate.
  *  A thread from the base trust to the current score shows how far learning has moved a source. Nothing here is computed beyond what the records hold. */
 export function SourceConstellation({ nodes, details, minTrust }: { nodes: SourceNode[]; details: Record<string, SourceDetail>; minTrust: number }) {
-  const [sel, setSel] = useState<string | null>(nodes[0]?.id ?? null);
+  const [sel, setSel] = useState<string | null>([...nodes].sort((a, b) => b.considered - a.considered)[0]?.id ?? null);
   if (!nodes.length) return <div className="empty">No sources registered yet. The worker registers them on its first start.</div>;
   const maxN = Math.max(1, ...nodes.map(n => n.considered)); const sx = (n: number) => L + (Math.sqrt(n) / Math.sqrt(maxN)) * (W - L - R - 30) + 14;
   const ys = nodes.flatMap(n => [n.score, n.base]).concat(minTrust); const lo = Math.max(0, Math.floor((Math.min(...ys) - 0.08) * 10) / 10), hi = Math.min(1, Math.ceil((Math.max(...ys) + 0.08) * 10) / 10);
@@ -43,7 +43,7 @@ export function SourceConstellation({ nodes, details, minTrust }: { nodes: Sourc
             return (
               <g key={n.id} className={`cnode ${cls} ${n.completed > 0 ? 'seen' : 'prior'} ${on ? 'on' : ''}`} transform={`translate(${px},${py})`} tabIndex={0} role="button" aria-pressed={on}
                 aria-label={`${n.name}: reliability ${n.score.toFixed(3)}, ${n.considered} events evaluated, confidence ${(n.confidence * 100).toFixed(0)} percent`} onClick={() => setSel(n.id)} onKeyDown={e => key(e, n.id)}>
-                {on && <circle r={r + 7} className="halo" />}
+                <circle r={Math.max(r + 4, 16)} className="hit" />{on && <circle r={r + 7} className="halo" />}
                 <circle r={r} className="body" />
                 {n.completed === 0 && <circle r={r} className="hatch" />}
                 {(on || !crowded) && <text x={flip ? -(r + 8) : r + 8} y={4} textAnchor={flip ? 'end' : 'start'} className="cname">{n.name.replace(/ \(.*\)/, '').replace('Federal Reserve — press releases', 'Federal Reserve').replace('US BLS — latest releases', 'US BLS')}</text>}
@@ -55,7 +55,7 @@ export function SourceConstellation({ nodes, details, minTrust }: { nodes: Sourc
       </div>
       <article className="const-profile" aria-live="polite" aria-label={`Profile of ${cur.name}`}>
         <p className="eyebrow-d">{cur.kind} source{!cur.enabled && ' · disabled'}</p>
-        <h3>{cur.name}</h3>
+        <h2>{cur.name}</h2>
         <div className="cp-score"><b className="mono">{cur.score.toFixed(3)}</b><span className={delta > 0.005 ? 'g' : delta < -0.005 ? 'c' : ''}>{delta >= 0 ? '+' : '−'}{Math.abs(delta).toFixed(3)} from base {cur.base.toFixed(2)}</span></div>
         <dl className="cp-facts">
           <div><dt>Events evaluated</dt><dd className="mono">{cur.considered}</dd></div>
@@ -67,10 +67,10 @@ export function SourceConstellation({ nodes, details, minTrust }: { nodes: Sourc
         </dl>
         <p className="cp-note">{cur.completed === 0 ? 'No trade credited to this source has closed yet, so its score is still its starting trust. Confidence rises only as outcomes arrive.' : `${cur.wins.toFixed(1)} credit-weighted wins and ${cur.losses.toFixed(1)} losses so far.`}</p>
         {d && <>
-          <h4>How it has shaped decisions</h4>
+          <h3>How it has shaped decisions</h3>
           <p className="cp-note">Primary source for <b>{d.byDecision.TRADE + d.byDecision.WATCH + d.byDecision.REJECT}</b> opportunities: <b>{d.byDecision.TRADE}</b> trade, <b>{d.byDecision.WATCH}</b> watch, <b>{d.byDecision.REJECT}</b> reject{d.avgTrust != null && <>, scored with an average credibility of {d.avgTrust.toFixed(3)}</>}.</p>
           {d.recent.length > 0 && <ul className="cp-recent">{d.recent.map(r => <li key={r.id}><a href={`/ops/ledger/${r.id}`}><b className="mono">{r.ticker}</b> <span className={`dpill ${r.decision.toLowerCase()}`}>{r.decision}</span> {r.headline}</a></li>)}</ul>}
-          <h4>Score history</h4>
+          <h3>Score history</h3>
           {d.history.length === 0 ? <p className="cp-note">No score changes yet: scores move only when a trade credited to this source closes.</p> : <table className="cp-hist"><thead><tr><th scope="col">When (IST)</th><th scope="col">Outcome</th><th scope="col" className="r">Before</th><th scope="col" className="r">After</th></tr></thead><tbody>{d.history.map((h, i) => <tr key={i}><td className="mono">{ist.format(new Date(h.at))}</td><td>{h.outcome.replace(/_/g, ' ')}</td><td className="r mono">{h.before.toFixed(3)}</td><td className="r mono">{h.after.toFixed(3)}</td></tr>)}</tbody></table>}
         </>}
       </article>

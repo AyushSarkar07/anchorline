@@ -25,13 +25,15 @@ export default async function FamilyPage() {
           {v.family.is_placeholder
             ? <div className="banner demo" role="note"><b>ILLUSTRATIVE ALLOCATION.</b> Actual client ownership data has not been supplied. Every family is shown an equal share ({v.family.allocation_pct.toFixed(4)}% when rounded, exactly {v.family.share_label}) of the pooled portfolio so each family view can be shown. These figures are not your family's real ownership.</div>
             : <div className="banner info" role="note">{v.family.verification ? <Pill kind="ok">VERIFIED ALLOCATION</Pill> : <Pill kind="mid">RECORDED ALLOCATION</Pill>} Your family's ownership is {v.family.allocation_pct.toFixed(4)}% of the pooled portfolio (allocation version {v.family.version}).{v.family.verification ? ` Confirmed by ${VERIFY_METHOD_LABEL[v.family.verification.method] ?? v.family.verification.method} on ${fmtIST(v.family.verification.at)}. Basis: ${v.family.verification.note}` : ' Awaiting confirmation.'}</div>}
-          <div className="grid g4">
-            <Stat label="Your initial capital" note={`${v.family.allocation_pct.toFixed(4)}% of $${FIXED_RULES.STARTING_CAPITAL.toLocaleString()}${v.family.is_placeholder ? ' (illustrative)' : ''}`}><Usd v={v.initial_capital} d={0} /></Stat>
-            <Stat label="Current value"><Usd v={v.current_value} d={0} /></Stat>
-            <Stat label="Realised return" note="closed trades, your share"><Usd v={v.realised_pnl} d={0} signed /></Stat>
-            <Stat label="Unrealised return" note="open positions, your share"><Usd v={v.unrealised_pnl} d={0} signed /></Stat>
-          </div>
-          <p>Overall portfolio return since the pilot began: <b><Pct v={v.total_return_pct} /></b></p>
+          <section className="statement" aria-label="Statement of your family's share">
+            <header><p className="eyebrow">Private statement</p><h2>Statement of account</h2><p className="muted">{v.family.name} · allocation version {v.family.version} · valued on the latest recorded snapshot</p></header>
+            <dl>
+              <div><dt>Initial capital</dt><dd><Usd v={v.initial_capital} d={0} /></dd><dd className="n">{v.family.allocation_pct.toFixed(4)}% of ${FIXED_RULES.STARTING_CAPITAL.toLocaleString()}{v.family.is_placeholder ? ' (illustrative)' : ''}</dd></div>
+              <div><dt>Realised return</dt><dd><Usd v={v.realised_pnl} d={0} signed /></dd><dd className="n">closed trades, your share</dd></div>
+              <div><dt>Unrealised return</dt><dd><Usd v={v.unrealised_pnl} d={0} signed /></dd><dd className="n">open positions, your share</dd></div>
+              <div className="total"><dt>Current value</dt><dd><Usd v={v.current_value} d={0} /></dd><dd className="n">overall portfolio return <b><Pct v={v.total_return_pct} /></b></dd></div>
+            </dl>
+          </section>
           <h2>Growth of your share</h2>
           <LineChart title="Value of your family's share" xLabel="Time (IST)" yLabel="Your share (USD)" points={v.growth.map(g => ({ x: g.at, y: g.value }))} baseline={{ y: v.initial_capital, label: 'Your initial capital' }} fmt={x => '$' + Math.round(x).toLocaleString()} />
           <div className="grid g2" style={{ marginTop: 14 }}>

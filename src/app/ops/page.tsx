@@ -22,7 +22,9 @@ export default async function Overview() {
     portfolioSummary(db, mode), equityCurve(db, mode), openPositionsLive(db, mode), jobStatus(db, mode), getActivePolicy(db, mode).catch(() => null),
     loadFeed(db, mode, { limit: 7 }), validateAllocations(db), integrations(db),
   ]);
-  const events = (await db.query<any>(`SELECT ticker, entry_at, exit_at, realised_pnl FROM trades WHERE mode=$1 AND entry_at IS NOT NULL ORDER BY entry_at`, [mode]))
+  const tradeRows = await db.query<any>(`SELECT ticker, entry_at, exit_at, realised_pnl, return_pct FROM trades WHERE mode=$1 AND entry_at IS NOT NULL ORDER BY entry_at`, [mode]);
+  const pulseTrades = tradeRows.map((t: any) => ({ ticker: t.ticker, entryAt: new Date(t.entry_at).getTime(), exitAt: t.exit_at ? new Date(t.exit_at).getTime() : null, pnl: t.realised_pnl != null ? Number(t.realised_pnl) : null, returnPct: t.return_pct != null ? Number(t.return_pct) : null }));
+  const events = tradeRows
     .flatMap((t: any) => [{ t: new Date(t.entry_at).getTime(), kind: 'entry' as const, ticker: t.ticker, pnl: null }, ...(t.exit_at ? [{ t: new Date(t.exit_at).getTime(), kind: 'exit' as const, ticker: t.ticker, pnl: t.realised_pnl != null ? Number(t.realised_pnl) : null }] : [])]);
   const today = etDate(now);
   const costToday = await db.one<any>(`SELECT COALESCE(SUM(amount),0) AS billed FROM cost_records WHERE mode=$1 AND day=$2`, [mode, today]);
@@ -64,7 +66,7 @@ export default async function Overview() {
             <div><dt>Completed trades</dt><dd><span className="num">{pf.completed_trades}</span><span className="of"> of {pf.target_trades}</span></dd><dd className="n">never forced</dd></div>
           </dl>
         </div>
-        <MarketPulse points={curve.map(c => ({ t: new Date(c.at).getTime(), v: Number(c.equity) }))} events={events} initial={FIXED_RULES.STARTING_CAPITAL}
+        <MarketPulse trades={pulseTrades} points={curve.map(c => ({ t: new Date(c.at).getTime(), v: Number(c.equity) }))} events={events} initial={FIXED_RULES.STARTING_CAPITAL}
           source={`${mode === 'demo' ? 'DEMO replay' : 'Alpaca paper account'}, read into portfolio snapshots by the reconcile job`} />
         <CapitalMix equity={pf.equity} cash={pf.cash != null ? Number(pf.cash) : null} holdings={holdings} />
       </section>

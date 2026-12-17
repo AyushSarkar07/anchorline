@@ -32,14 +32,18 @@ export default async function Owner() {
       <DemoBanner mode={mode} />
       <><a className="skip" href="#main">Skip to content</a><main className="owner" id="main">
         <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>Pilot performance <DemoTag mode={mode} /></h1><div className="sub">For Mr Anand · US market {st.state}{st.session && ` · ${fmtIST(st.session.open)} → ${fmtIST(st.session.close)}`}</div></div><div style={{ fontSize: 13 }}><a href="/tutorial">Tutorial</a> · {session.role === 'karthik' && <><a href="/ops">← Operations</a> · </>}<a href="/logout">Sign out</a></div></div>
-        <div className="answer">{headline}</div>
-        {missingInts.length > 0 && <div className="banner warn">System setup incomplete: {missingInts.map(i => i.label).join(', ')} not yet configured. No trading is possible until it is.</div>}
-        <div className="grid g4">
-          <Stat label="Portfolio value" note={`started at $${pf.starting_capital.toLocaleString()}`}><Usd v={pf.equity} d={0} /></Stat>
-          <Stat label="Profit / loss" note="realised + unrealised"><Usd v={pf.total_pnl} d={0} signed /></Stat>
-          <Stat label="Total return" note="(value − $100,000) ÷ $100,000"><Pct v={r} /></Stat>
-          <Stat label="Trades completed" note={`target ${pf.target_trades}, never forced`}><span className="num">{pf.completed_trades}</span><span className="muted" style={{ fontSize: 14 }}> / {pf.target_trades}</span><div style={{ marginTop: 6 }}><Bar pct={(pf.completed_trades / pf.target_trades) * 100} kind="good" /></div></Stat>
-        </div>
+        <section className="exec dark" aria-label="Pilot at a glance">
+          <p className="eyebrow-d">The one-line answer</p>
+          <p className="exec-line">{headline}</p>
+          {missingInts.length > 0 && <div className="banner warn">System setup incomplete: {missingInts.map(i => i.label).join(', ')} not yet configured. No trading is possible until it is.</div>}
+          <dl className="ledger-metrics">
+            <div><dt>Portfolio value</dt><dd><Usd v={pf.equity} d={0} /></dd><dd className="n">started at ${pf.starting_capital.toLocaleString()}</dd></div>
+            <div><dt>Profit / loss</dt><dd><Usd v={pf.total_pnl} d={0} signed /></dd><dd className="n">realised + unrealised</dd></div>
+            <div><dt>Total return</dt><dd><Pct v={r} /></dd></div>
+            <div><dt>Trades completed</dt><dd><span className="num">{pf.completed_trades}</span><span className="of"> of {pf.target_trades}</span></dd><dd className="n">never forced</dd></div>
+            <div><dt>Open positions</dt><dd className="num">{pf.open_positions}</dd></div>
+          </dl>
+        </section>
         <h2>Growth</h2>
         <LineChart title="Portfolio value over the pilot" xLabel="Time (IST)" yLabel="Portfolio value (USD)" points={curve.map(c => ({ x: new Date(c.at), y: Number(c.equity) }))} baseline={{ y: FIXED_RULES.STARTING_CAPITAL, label: 'Starting capital' }} fmt={v => '$' + Math.round(v).toLocaleString()} />
         <div className="grid g2" style={{ marginTop: 14 }}>

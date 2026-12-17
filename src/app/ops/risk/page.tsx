@@ -9,6 +9,7 @@ import { validateAllocations } from '@/lib/families';
 import { complianceProof } from '@/lib/compliance';
 import { RiskPerimeter, CapitalMix, zoneOf } from '@/components/RiskPerimeter';
 import { recentErrors } from '@/lib/webdata';
+import { splitChecks, humanDetail } from '@/lib/checks';
 export const dynamic = 'force-dynamic';
 
 export default async function Risk() {
@@ -27,7 +28,7 @@ export default async function Risk() {
     <OpsShell path="/ops/risk" mode={mode} session={session} title="Risk Monitor" sub="Deterministic risk engine · independent of the LLM · fails closed">
       <section className="ctrl-room light" aria-labelledby="cr-h">
         <div className="cr-head">
-          <div><p className="eyebrow">Control room</p><h2 id="cr-h">Single-stock exposure</h2><p className="muted">Each holding on its own 0 to {FIXED_RULES.MAX_STOCK_PCT}% track. The dashed mark is 7.5% (watch), the solid mark 9.5% (the system sells above it), the end is the hard cap.</p></div>
+          <div><h2 id="cr-h">Single-stock exposure</h2><p className="muted">Each holding on its own 0 to {FIXED_RULES.MAX_STOCK_PCT}% track. The dashed mark is 7.5% (watch), the solid mark 9.5% (the system sells above it), the end is the hard cap.</p></div>
           <dl className="cr-facts">
             <div><dt>Hard cap</dt><dd className="mono">{FIXED_RULES.MAX_STOCK_PCT}%</dd></div>
             <div><dt>Largest now</dt><dd className="mono">{pf.max_exposure_pct != null ? pf.max_exposure_pct.toFixed(2) + '%' : 'none'}</dd></div>
@@ -51,7 +52,7 @@ export default async function Risk() {
         rows={soon.map(t => [<b key="a">{t.ticker}</b>, <Time key="b" d={t.entry_at} />, <Time key="c" d={t.deadline_at} />, holdingRemaining(t.deadline_at, now).label, <Pill key="d" kind={t.status === 'closing' ? 'mid' : 'info'}>{t.status}</Pill>])} />
       <h2>Opportunities stopped by risk checks</h2>
       <Table head={['When', 'Ticker', 'News', 'Failed checks']} empty="No eligible opportunity has been blocked by the risk engine."
-        rows={blocked.map((b: any) => [<Time key="a" d={b.created_at} />, <b key="b">{b.ticker}</b>, <a key="c" href={`/ops/ledger/${b.id}`}>{b.headline}</a>, (b.risk_result.checks as any[]).filter(c => !c.passed).map(c => `${c.name.replace(/_/g, ' ')}: ${c.detail}`).join(' · ')])} />
+        rows={blocked.map((b: any) => [<Time key="a" d={b.created_at} />, <b key="b">{b.ticker}</b>, <a key="c" href={`/ops/ledger/${b.id}`}>{b.headline}</a>, splitChecks(b.risk_result.checks).blocking.map(c => `${c.name.replace(/_/g, ' ')}: ${humanDetail(c.detail)}`).join(' · ')])} />
       <h2>Rules in force</h2>
       <div className="grid g2">
         <div className="card"><h3>Fixed (code constants)</h3><ul><li>Paper account only; endpoint hard-wired to paper-api.alpaca.markets; fail closed if not a verified PA account</li><li>Max {FIXED_RULES.MAX_STOCK_PCT}% of current equity in one stock (checked on market value, with a 0.5% price buffer)</li><li>Exit by the close of trading day 3 after entry day 1 (calendar-aware)</li><li>Cash ≥ $0; pending orders reserve cash; no margin</li></ul></div>

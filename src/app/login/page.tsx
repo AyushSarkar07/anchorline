@@ -29,7 +29,6 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       </section>
       <section className="ls-form">
         <div className="login-card">
-          <p className="eyebrow">Private access</p>
           <h2>Sign in</h2>
           <p className="muted">Choose your view and enter the access code you were given.</p>
           {!cfg.hasSecret && <p className="banner warn">Authentication is not configured (SESSION_SECRET missing). Access is disabled until the deployment is configured.</p>}
