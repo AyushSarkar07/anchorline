@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { OpsShell } from '@/components/Shell';
-import { Table, Status, Time, Usd, Pct, KV, Journey, ext, Pill } from '@/components/ui';
+import { Table, Status, Time, Usd, Pct, KV, ext, Pill } from '@/components/ui';
+import { SignalSpine } from '@/components/SignalSpine';
+import { spineStages } from '@/lib/spine';
 import { holdingRemaining } from '@/lib/metrics';
 export const dynamic = 'force-dynamic';
 
@@ -21,22 +23,12 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
   const hist = tr ? await db.query<any>(`SELECT h.*, s.name FROM source_score_history h JOIN sources s ON s.id=h.source_id WHERE h.trade_id=$1`, [tr.id]) : [];
   const names = Object.fromEntries((await db.query<any>('SELECT id, name FROM sources')).map((s: any) => [s.id, s.name]));
   const a = an.output; const risk = o.risk_result;
-  const state = (ok: boolean | null, fail = false) => (fail ? 'fail' : ok ? 'done' : 'todo') as 'done' | 'fail' | 'todo';
-  const exited = tr?.status === 'closed';
-  const monitoring = tr && ['open', 'partially_filled', 'closing', 'closed'].includes(tr.status);
-  const steps = [
-    { label: 'News discovered', state: state(true), detail: ev.source_name },
-    { label: 'AI analysis', state: state(true), detail: `${a.recommended_action}${an.simulated ? ' (sim)' : ''}` },
-    { label: 'Opportunity scoring', state: state(true), detail: `${o.decision} ${Number(o.score).toFixed(2)}` },
-    { label: 'Risk validation', state: risk ? state(risk.approved, !risk.approved) : state(false), detail: risk ? (risk.approved ? 'approved' : 'blocked') : o.decision === 'TRADE' ? 'pending' : 'not needed' },
-    { label: 'Paper order execution', state: tr ? state(!['rejected', 'cancelled'].includes(tr.status), ['rejected', 'cancelled'].includes(tr.status)) : state(false), detail: tr ? tr.status.replace(/_/g, ' ') : 'none' },
-    { label: 'Position monitoring', state: monitoring ? state(true) : state(false), detail: monitoring ? (exited ? 'completed' : 'live') : 'n/a' },
-    { label: 'Trade exit', state: exited ? state(true) : state(false), detail: exited ? `${Number(tr.return_pct).toFixed(2)}%` : tr ? 'pending' : 'n/a' },
-    { label: 'Source learning', state: tr?.source_scores_after ? state(true) : state(false), detail: tr?.source_scores_after ? 'updated' : 'pending' },
-  ];
+  const trust = o.source_trust && ev.source_id != null ? Number(o.source_trust[ev.source_id]) : null;
+  const stages = spineStages({ decision: o.decision, score: Number(o.score), sourceName: ev.source_name, sourceTrust: Number.isFinite(trust) ? trust : null, discoveredAt: ev.discovered_at, analysedAt: an.created_at, scoredAt: o.created_at, aiAction: a.recommended_action, risk, orderAt: orders[0]?.submitted_at ?? null,
+    trade: tr ? { status: tr.status, entryAt: tr.entry_at, exitAt: tr.exit_at, returnPct: tr.return_pct != null ? Number(tr.return_pct) : null, learned: !!tr.source_scores_after } : null, learnedAt: hist[0]?.at ?? null });
   return (
     <OpsShell path="/ops/ledger" mode={mode} session={session} title={`${o.ticker}: ${ev.headline.slice(0, 90)}${ev.headline.length > 90 ? '…' : ''}`} sub={<>Opportunity {o.id}{tr && <> · Trade <b>{tr.id}</b></>} · decided under policy <b>v{o.policy_version}</b> · <a href="/ops/ledger">← all decisions</a></>}>
-      <Journey steps={steps} />
+      <div className="trail"><aside className="trail-spine"><h2>Signal path</h2><SignalSpine stages={stages} narrow /></aside><div className="trail-body">
 
       <h2>1 · News discovered</h2>
       <KV rows={[
@@ -92,6 +84,7 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
       <h2>8 · Source reliability learning</h2>
       {tr ? (hist.length ? <Table head={['Source', 'Credit', 'Score used at entry', 'Score after trade', 'Δ', 'Evidence confidence']} right={[1, 2, 3, 4, 5]} empty="" rows={hist.map((h: any) => [h.name, <span key="a" className="num">{(Number(h.contribution) * 100).toFixed(0)}%</span>, <span key="b" className="num">{Number(h.score_before).toFixed(3)}</span>, <span key="c" className="num">{Number(h.score_after).toFixed(3)}</span>, <span key="d" className={`num ${Number(h.score_after) >= Number(h.score_before) ? 'pos' : 'neg'}`}>{(Number(h.score_after) - Number(h.score_before) >= 0 ? '+' : '') + (Number(h.score_after) - Number(h.score_before)).toFixed(3)}</span>, <span key="e" className="num">{(Number(h.confidence_after) * 100).toFixed(0)}%</span>])} />
         : <div className="muted">Learning is applied when the trade closes. Scores used at entry are frozen: {Object.entries(tr.source_scores_at_entry ?? {}).map(([s, v]) => `${names[s] ?? s} ${Number(v).toFixed(3)}`).join(' · ')}.</div>) : <div className="muted">No trade, so no outcome to learn from.</div>}
+      </div></div>
     </OpsShell>
   );
 }

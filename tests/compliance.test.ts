@@ -13,7 +13,7 @@ describe('compliance proof', () => {
   it('clean snapshots pass and report the worst value ever seen', async () => {
     const e = await makeEnv(); await snap(e.ctx.db, '2026-12-16T15:00:00Z', 60000, 8.2); await snap(e.ctx.db, '2026-12-16T16:00:00Z', 55000, 9.6);
     const p = await complianceProof(e.ctx.db, 'live'); const cap = p.checks.find(c => c.key === 'position_cap')!; const cash = p.checks.find(c => c.key === 'cash')!;
-    expect(cap.ok).toBe(true); expect(cap.ever).toContain('9.60'); expect(cash.ok).toBe(true); expect(cash.ever).toContain('55,000'.replace(',', '')); expect(p.snapshots).toBe(2);
+    expect(cap.ok).toBe(true); expect(cap.ever).toContain('9.60'); expect(cash.ok).toBe(true); expect(cash.ever).toContain('55,000'); expect(p.snapshots).toBe(2);
   });
   it('a past breach stays visible even after the portfolio is back inside the rules', async () => {
     const e = await makeEnv(); await snap(e.ctx.db, '2026-12-16T15:00:00Z', 60000, 10.4); await snap(e.ctx.db, '2026-12-16T16:00:00Z', 60000, 6);

@@ -1,3 +1,5 @@
+import { SourceConstellation, type SourceNode, type SourceDetail } from '@/components/SourceConstellation';
+import { getActivePolicy } from '@/lib/policy';
 import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { OpsShell } from '@/components/Shell';
@@ -12,9 +14,19 @@ export default async function Sources() {
   const rows = await sourceTable(db, mode);
   const hist = await db.query<any>(`SELECT h.*, s.name FROM source_score_history h JOIN sources s ON s.id=h.source_id WHERE h.mode=$1 ORDER BY h.at DESC, h.id DESC LIMIT 30`, [mode]);
   const changed = hist.length > 0;
+  const perHist = await db.query<any>(`SELECT * FROM (SELECT h.source_id, h.at, h.trade_id, h.outcome, h.contribution, h.score_before, h.score_after, ROW_NUMBER() OVER (PARTITION BY h.source_id ORDER BY h.at DESC, h.id DESC) rn FROM source_score_history h WHERE h.mode=$1) x WHERE rn <= 8`, [mode]);
+  const dec = await db.query<any>(`SELECT e.source_id, o.decision, COUNT(*)::int n, AVG((o.source_trust ->> e.source_id)::float) AS avg_trust FROM opportunities o JOIN news_events e ON e.id=o.event_id WHERE o.mode=$1 GROUP BY 1,2`, [mode]);
+  const recentOpp = await db.query<any>(`SELECT * FROM (SELECT e.source_id, o.id, o.ticker, o.decision, e.headline, o.created_at, ROW_NUMBER() OVER (PARTITION BY e.source_id ORDER BY (o.decision='TRADE') DESC, o.created_at DESC) rn FROM opportunities o JOIN news_events e ON e.id=o.event_id WHERE o.mode=$1) x WHERE rn <= 4`, [mode]);
+  const nodes = rows.map((s: any) => { const done = Number(s.completed); return { id: String(s.id), name: s.name, kind: s.kind, enabled: !!s.enabled, base: Number(s.base_trust), score: Number(s.score), confidence: Number(s.confidence), considered: Number(s.considered), traded: Number(s.traded), completed: done, wins: Number(s.wins), losses: Number(s.losses), avgReturn: done > 0 ? Number(s.sum_return) / done : null }; });
+  const details: Record<string, SourceDetail> = Object.fromEntries(rows.map((s: any) => { const id = String(s.id); const by = (k: string) => Number(dec.find((x: any) => String(x.source_id) === id && x.decision === k)?.n ?? 0); const trusts = dec.filter((x: any) => String(x.source_id) === id); const tot = trusts.reduce((a: number, x: any) => a + Number(x.n), 0);
+    return [id, { byDecision: { TRADE: by('TRADE'), WATCH: by('WATCH'), REJECT: by('REJECT') }, avgTrust: tot ? trusts.reduce((a: number, x: any) => a + Number(x.avg_trust ?? 0) * Number(x.n), 0) / tot : null,
+      history: perHist.filter((h: any) => String(h.source_id) === id).map((h: any) => ({ at: new Date(h.at).toISOString(), trade: h.trade_id, outcome: h.outcome ?? '', credit: Number(h.contribution), before: Number(h.score_before), after: Number(h.score_after) })),
+      recent: recentOpp.filter((r: any) => String(r.source_id) === id).map((r: any) => ({ id: r.id, ticker: r.ticker, decision: r.decision, headline: String(r.headline).slice(0, 110), at: new Date(r.created_at).toISOString() })) }]; }));
+  const pol = await getActivePolicy(db, mode).catch(() => null);
   const infl = await db.query<any>(`SELECT s.name, AVG((o.source_trust ->> e.source_id)::float) AS avg_trust, COUNT(*)::int AS n FROM opportunities o JOIN news_events e ON e.id=o.event_id JOIN sources s ON s.id=e.source_id WHERE o.mode=$1 GROUP BY s.name`, [mode]);
   return (
     <OpsShell path="/ops/sources" mode={mode} session={session} title="Source Intelligence" sub="Which sources are trusted, which are losing reliability, and how much evidence backs each score">
+      <section className="const-wrap dark" aria-label="Source constellation"><p className="eyebrow-d">Source constellation</p><SourceConstellation nodes={nodes} details={details} minTrust={pol?.config.min_source_trust ?? 0.3} /></section>
       <div className="banner info"><b>Method.</b> Each source's score is the posterior mean of a Beta distribution over “its thesis was directionally right”. It starts from the source's base trust with the strength of {PRIOR_STRENGTH} pseudo-observations, then after each closed trade adds the source's credit share to <i>wins</i> (thesis supported, return &gt; 0) or <i>losses</i>. Confidence = n<sub>eff</sub> ÷ (n<sub>eff</sub> + {PRIOR_STRENGTH}); one lucky trade therefore cannot make a source the most trusted. Trades store the score used <u>at entry</u>; later changes never rewrite history.</div>
       <h2>Source scoreboard</h2>
       <Table head={['Source', 'Kind', 'Considered', 'Led to trade', 'Completed (credit-weighted)', 'Wins', 'Losses', 'Avg return', 'Base trust', 'Current score', 'Evidence confidence', 'Status']} right={[2, 3, 4, 5, 6, 7, 8, 9, 10]}
