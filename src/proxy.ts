@@ -17,7 +17,12 @@ function session(tok: string | undefined): { role: string } | null {
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const s = session(req.cookies.get('al_session')?.value);
-  if (!s) return NextResponse.redirect(new URL('/login', req.url));
+  if (!s) {
+    if (process.env.PUBLIC_REVIEW === '1' && req.nextUrl.searchParams.get('rv') !== '1') {
+      const to = new URL('/review', req.url); to.searchParams.set('next', pathname); to.searchParams.set('from', 'gate'); return NextResponse.redirect(to);
+    }
+    return NextResponse.redirect(new URL('/login', req.url));
+  }
   const role = s.role as AccessRole;
   if (role === 'viewer' && process.env.PUBLIC_REVIEW !== '1') return NextResponse.redirect(new URL('/login', req.url));
   if (!rolesFor(pathname, process.env.PUBLIC_REVIEW === '1').includes(role)) return NextResponse.redirect(new URL(homeFor(role), req.url));

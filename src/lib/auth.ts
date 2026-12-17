@@ -50,7 +50,7 @@ export async function getMode(session: Session | null): Promise<Mode> {
 /** Gate a page. `allow` lists roles that may view it; anything else is redirected — never rendered. */
 export async function requireRole(...allow: Role[]): Promise<{ session: Session; mode: Mode }> {
   const session = await getSession();
-  if (!session) redirect('/login');
+  if (!session) redirect(publicReviewEnabled() ? '/review' : '/login');
   if (!allow.includes(session.role)) redirect(homeFor(session.role));
   return { session, mode: await getMode(session) };
 }

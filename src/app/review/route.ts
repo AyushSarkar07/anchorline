@@ -13,7 +13,8 @@ export async function GET(req: Request) {
     const allowed = rolesFor(next, true).includes(existing.role as never);
     return NextResponse.redirect(new URL(allowed ? next : homeFor(existing.role), req.url));
   }
-  const res = NextResponse.redirect(new URL(next, req.url));
+  const target = new URL(next, req.url); if (new URL(req.url).searchParams.get('from') === 'gate') target.searchParams.set('rv', '1');
+  const res = NextResponse.redirect(target);
   res.cookies.set('al_session', encode({ role: 'viewer', demoOnly: false, exp: Date.now() + 12 * 3600_000 }), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 12 * 3600 });
   return res;
 }
