@@ -2,6 +2,7 @@ import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { OpsShell } from '@/components/Shell';
 import { Table, Usd, Stat, Pill } from '@/components/ui';
+import { CostBars } from '@/components/CostBars';
 import { costSummary } from '@/lib/metrics';
 import { fixedDailyCosts, listCost, LIST_PRICE } from '@/lib/costs';
 import { defaultCalendar } from '@/lib/calendar';
@@ -30,7 +31,7 @@ export default async function Costs() {
   const llmCalls = sumCat('llm', 'n'), llmTokens = sumCat('llm', 'qty'), newsReq = sumCat('news_calls', 'n');
   const mailsSent = (await db.one<any>(`SELECT COUNT(*)::int AS n FROM emails_out WHERE mode=$1 AND status='sent'`, [mode]))?.n ?? 0;
   const fmtN = (n: number) => n.toLocaleString('en-US');
-  const listDays = (await db.query<any>(`SELECT (created_at AT TIME ZONE 'America/New_York')::date AS day, COUNT(*)::int AS n, COALESCE(SUM((usage->>'input_tokens')::numeric),0) AS tin, COALESCE(SUM((usage->>'output_tokens')::numeric),0) AS tout, COUNT(*) FILTER (WHERE model NOT LIKE $2)::int AS other FROM analyses WHERE mode=$1 AND simulated=FALSE GROUP BY 1 ORDER BY 1 DESC`, [mode, `%${LIST_PRICE.modelId}%`]))
+  const listDays = (await db.query<any>(`SELECT to_char((created_at AT TIME ZONE 'America/New_York')::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS n, COALESCE(SUM((usage->>'input_tokens')::numeric),0) AS tin, COALESCE(SUM((usage->>'output_tokens')::numeric),0) AS tout, COUNT(*) FILTER (WHERE model NOT LIKE $2)::int AS other FROM analyses WHERE mode=$1 AND simulated=FALSE GROUP BY 1 ORDER BY 1 DESC`, [mode, `%${LIST_PRICE.modelId}%`]))
     .map((r: any) => ({ day: String(r.day instanceof Date ? r.day.toISOString() : r.day).slice(0, 10), n: Number(r.n), other: Number(r.other), tin: Number(r.tin), tout: Number(r.tout), usd: listCost(Number(r.tin), Number(r.tout)) }));
   const otherModel = listDays.reduce((t, r) => t + r.other, 0);
   const listTotal = listDays.reduce((t, r) => t + r.usd, 0);
@@ -39,27 +40,23 @@ export default async function Costs() {
   const estEnd = dayRows.length ? (cum / elapsed) * pilotSessions : null;
   return (
     <OpsShell path="/ops/costs" mode={mode} session={session} title="Operating Costs" sub="What it costs to run the system each day">
-      <div className="grid g4">
-        <Stat label="Latest day (known costs)" note={lastDay ? `${lastDay.d}${lastDay.unknown.length ? ' · + unknown: ' + lastDay.unknown.join(', ') : ''}` : 'no cost records yet'}>{lastDay ? <Usd v={lastDay.known} d={2} /> : <span className="muted" style={{ fontSize: 16 }}>No data yet</span>}</Stat>
-        <Stat label="Cumulative pilot cost (known)" note={cs.unknown_rows ? `${cs.unknown_rows} cost rows have no price → total is a LOWER BOUND` : 'all rows priced'}><Usd v={cum} d={2} /></Stat>
-        <Stat label="Cost per completed trade" note={`${cs.completed_trades} closed trades`}>{perTrade != null ? <Usd v={perTrade} d={2} /> : <span className="muted" style={{ fontSize: 16 }}>Not available: no closed trades</span>}</Stat>
-        <Stat label="Cost per analysed event" note={`${cs.analysed_events} events analysed`}>{perEvent != null ? <Usd v={perEvent} d={2} /> : <span className="muted" style={{ fontSize: 16 }}>Not available: none analysed</span>}</Stat>
-      </div>
-      <h2>Usage</h2>
-      <div className="grid g4">
-        <Stat label="Model calls" note="analyses and e-mail reads"><span className="num">{fmtN(llmCalls)}</span></Stat>
-        <Stat label="Tokens processed" note="input and output"><span className="num">{fmtN(llmTokens)}</span></Stat>
-        <Stat label="News requests" note="every feed, every poll"><span className="num">{fmtN(newsReq)}</span></Stat>
-        <Stat label="E-mails sent" note="reports and replies"><span className="num">{fmtN(mailsSent)}</span></Stat>
-      </div>
-      <h2>At list price</h2>
-      <p className="muted">What the same usage would cost at the published {LIST_PRICE.model} rate (${LIST_PRICE.inPerM.toFixed(2)} per million input tokens, ${LIST_PRICE.outPerM.toFixed(2)} per million output tokens). Nothing was billed; this is the running cost once the free tier ends.{otherModel > 0 && ` ${otherModel} analyses were answered by a fallback model and are priced at the same rate, so treat the total as a floor.`}</p>
-      <div className="grid g4">
-        <Stat label="Model usage so far" note="all analyses to date"><Usd v={listTotal} d={2} /></Stat>
-        <Stat label="Latest day" note={listDays[0]?.day ?? 'no analyses yet'}><Usd v={listDays[0]?.usd ?? 0} d={2} /></Stat>
-        <Stat label="Per completed trade" note={`${cs.completed_trades} closed trades`}>{listPerTrade != null ? <Usd v={listPerTrade} d={2} /> : <span className="muted" style={{ fontSize: 16 }}>No closed trades yet</span>}</Stat>
-        <Stat label="Per analysed event" note={`${cs.analysed_events} events analysed`}>{listPerEvent != null ? <Usd v={listPerEvent} d={4} /> : <span className="muted" style={{ fontSize: 16 }}>None analysed yet</span>}</Stat>
-      </div>
+      <section className="report" aria-label="Cost report">
+        <div className="rep-fig">
+          <div><p className="eyebrow">Billed to date</p><div className="big-l"><Usd v={cum} d={2} /></div><p className="muted">{cs.unknown_rows ? `${cs.unknown_rows} records have no price, so this is a lower bound.` : 'Every record is priced. All services run on free plans.'}</p></div>
+          <div><p className="eyebrow">Same usage at list price</p><div className="big-l"><Usd v={listTotal} d={2} /></div><p className="muted">{LIST_PRICE.model} at ${LIST_PRICE.inPerM.toFixed(2)} in and ${LIST_PRICE.outPerM.toFixed(2)} out per million tokens. Not billed: this is the running cost once a free tier ends.{otherModel > 0 && ` ${otherModel} analyses were answered by a fallback model and are priced at the same rate, so treat it as a floor.`}</p></div>
+          <dl className="rep-mini">
+            <div><dt>Per completed trade</dt><dd>{listPerTrade != null ? <Usd v={listPerTrade} d={2} /> : <span className="muted">none closed yet</span>}</dd></div>
+            <div><dt>Per analysed event</dt><dd>{listPerEvent != null ? <Usd v={listPerEvent} d={4} /> : <span className="muted">none yet</span>}</dd></div>
+            <div><dt>Model calls</dt><dd className="num">{fmtN(llmCalls)}</dd></div>
+            <div><dt>Tokens processed</dt><dd className="num">{fmtN(llmTokens)}</dd></div>
+            <div><dt>News requests</dt><dd className="num">{fmtN(newsReq)}</dd></div>
+            <div><dt>E-mails sent</dt><dd className="num">{fmtN(mailsSent)}</dd></div>
+          </dl>
+        </div>
+        <h2 className="rep-h">Model cost by day</h2>
+        <CostBars days={[...listDays].reverse().map(r => ({ day: r.day, usd: r.usd, tokens: r.tin + r.tout }))} />
+        <ul className="basis-key" aria-label="How to read the amounts"><li><Pill kind="ok">billed</Pill> a real invoice</li><li><Pill kind="mid">plan price</Pill> the price of the plan we are on</li><li><Pill kind="info">usage only</Pill> counted, no price</li><li><Pill kind="bad">not set</Pill> unavailable</li></ul>
+      </section>
       <Table head={['Day (ET)', 'Analyses', 'Input tokens', 'Output tokens', 'At list price']} right={[1, 2, 3, 4]} empty="No analyses yet." name="list-price" tools={false}
         rows={listDays.map(r => [r.day, <span key="a" className="num">{fmtN(r.n)}</span>, <span key="b" className="num">{fmtN(r.tin)}</span>, <span key="c" className="num">{fmtN(r.tout)}</span>, <Usd key="d" v={r.usd} d={2} />])} />
       <p className="muted">Projected cost through 23 December: {estEnd != null ? <b><Usd v={estEnd} d={2} /></b> : <b>Estimate unavailable</b>}</p>

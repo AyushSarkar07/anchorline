@@ -32,7 +32,7 @@ export async function complianceProof(db: Db, mode: Mode, now = new Date()): Pro
   const openSyms = new Set<string>(open.map((r: any) => String(r.ticker)));
   const stray = [...heldSyms].filter(s => !openSyms.has(s));
   const late = Number(closedLate[0]?.n ?? 0) + Number(openLate[0]?.n ?? 0);
-  const fmt = (v: number | null, d = 2, p = '', s = '') => (v === null ? 'no snapshot yet' : `${p}${v.toFixed(d)}${s}`);
+  const fmt = (v: number | null, d = 2, p = '', s = '') => (v === null ? 'no snapshot yet' : `${p}${v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}${s}`);
   const checks: ProofCheck[] = [
     { key: 'paper_only', label: 'Paper trading only', rule: 'No real money, ever', ok: FIXED_RULES.PAPER_ONLY, now: 'Broker endpoint fixed to the paper API in code', ever: 'No setting can change it' },
     { key: 'position_cap', label: 'No stock above 10% of equity', rule: `At most ${cap}% in one stock`, ok: worstExp === null || worstExp <= cap, now: fmt(nowExp, 2, '', '% largest'), ever: fmt(worstExp, 2, '', '% largest in any snapshot') },

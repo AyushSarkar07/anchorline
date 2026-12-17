@@ -75,7 +75,7 @@ export function TableTools({ children, name, search }: { children: React.ReactNo
   return (
     <div ref={root} className="tt">
       <div className="toolbar" role="group" aria-label={`${name} table tools`}>
-        {search && <><label htmlFor={id} className="sr-only">Filter {name} rows</label><input id={id} type="search" placeholder="Filter rows…" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" /></>}
+        {search && <><label htmlFor={id} className="sr-only">Filter the {name.replace(/-/g, ' ').trim()} table rows</label><input id={id} type="search" placeholder="Filter rows…" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" /></>}
         <span className="muted count" role="status" aria-live="polite">{shown === null ? '' : shown === total ? `${total} row${total === 1 ? '' : 's'}` : `${shown} of ${total} rows`}{sortLabel && ` · ${sortLabel}`}</span>
         {q && <button type="button" className="ghost" onClick={() => setQ('')}>Clear filter</button>}
         <button type="button" className="ghost push" onClick={exportCsv}>Export CSV</button>

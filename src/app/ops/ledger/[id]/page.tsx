@@ -2,7 +2,10 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { OpsShell } from '@/components/Shell';
-import { Table, Status, Time, Usd, Pct, KV, Journey, ext, Pill } from '@/components/ui';
+import { Table, Status, Time, Usd, Pct, KV, ext, Pill } from '@/components/ui';
+import { SignalSpine, MiniSpine } from '@/components/SignalSpine';
+import { splitChecks, humanDetail } from '@/lib/checks';
+import { spineStages, spineSummary } from '@/lib/spine';
 import { holdingRemaining } from '@/lib/metrics';
 export const dynamic = 'force-dynamic';
 
@@ -21,22 +24,13 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
   const hist = tr ? await db.query<any>(`SELECT h.*, s.name FROM source_score_history h JOIN sources s ON s.id=h.source_id WHERE h.trade_id=$1`, [tr.id]) : [];
   const names = Object.fromEntries((await db.query<any>('SELECT id, name FROM sources')).map((s: any) => [s.id, s.name]));
   const a = an.output; const risk = o.risk_result;
-  const state = (ok: boolean | null, fail = false) => (fail ? 'fail' : ok ? 'done' : 'todo') as 'done' | 'fail' | 'todo';
-  const exited = tr?.status === 'closed';
-  const monitoring = tr && ['open', 'partially_filled', 'closing', 'closed'].includes(tr.status);
-  const steps = [
-    { label: 'News discovered', state: state(true), detail: ev.source_name },
-    { label: 'AI analysis', state: state(true), detail: `${a.recommended_action}${an.simulated ? ' (sim)' : ''}` },
-    { label: 'Opportunity scoring', state: state(true), detail: `${o.decision} ${Number(o.score).toFixed(2)}` },
-    { label: 'Risk validation', state: risk ? state(risk.approved, !risk.approved) : state(false), detail: risk ? (risk.approved ? 'approved' : 'blocked') : o.decision === 'TRADE' ? 'pending' : 'not needed' },
-    { label: 'Paper order execution', state: tr ? state(!['rejected', 'cancelled'].includes(tr.status), ['rejected', 'cancelled'].includes(tr.status)) : state(false), detail: tr ? tr.status.replace(/_/g, ' ') : 'none' },
-    { label: 'Position monitoring', state: monitoring ? state(true) : state(false), detail: monitoring ? (exited ? 'completed' : 'live') : 'n/a' },
-    { label: 'Trade exit', state: exited ? state(true) : state(false), detail: exited ? `${Number(tr.return_pct).toFixed(2)}%` : tr ? 'pending' : 'n/a' },
-    { label: 'Source learning', state: tr?.source_scores_after ? state(true) : state(false), detail: tr?.source_scores_after ? 'updated' : 'pending' },
-  ];
+  const trust = o.source_trust && ev.source_id != null ? Number(o.source_trust[ev.source_id]) : null;
+  const stages = spineStages({ decision: o.decision, score: Number(o.score), sourceName: ev.source_name, sourceTrust: Number.isFinite(trust) ? trust : null, discoveredAt: ev.discovered_at, analysedAt: an.created_at, scoredAt: o.created_at, aiAction: a.recommended_action, risk, orderAt: orders[0]?.submitted_at ?? null,
+    trade: tr ? { status: tr.status, entryAt: tr.entry_at, exitAt: tr.exit_at, returnPct: tr.return_pct != null ? Number(tr.return_pct) : null, learned: !!tr.source_scores_after } : null, learnedAt: hist[0]?.at ?? null });
   return (
     <OpsShell path="/ops/ledger" mode={mode} session={session} title={`${o.ticker}: ${ev.headline.slice(0, 90)}${ev.headline.length > 90 ? '…' : ''}`} sub={<>Opportunity {o.id}{tr && <> · Trade <b>{tr.id}</b></>} · decided under policy <b>v{o.policy_version}</b> · <a href="/ops/ledger">← all decisions</a></>}>
-      <Journey steps={steps} />
+      <div className="trail"><aside className="trail-spine"><h2>Signal path</h2><SignalSpine stages={stages} narrow /></aside><div className="trail-body">
+      <details className="trail-mobile"><summary><span>Signal path</span><MiniSpine stages={stages} /><em>{spineSummary(stages)}</em></summary><SignalSpine stages={stages} narrow title="Signal path, every stage" /></details>
 
       <h2>1 · News discovered</h2>
       <KV rows={[
@@ -63,7 +57,7 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
       <p className="muted">Source reliability at decision time: {Object.entries(o.source_trust as Record<string, number>).map(([s, v]) => `${names[s] ?? s} ${Number(v).toFixed(2)}`).join(' · ')}. Credit split: {Object.entries(o.contributions as Record<string, number>).map(([s, v]) => `${names[s] ?? s} ${(Number(v) * 100).toFixed(0)}%`).join(' · ')}.</p>
 
       <h2>4 · Risk validation by the independent engine {risk && <Pill kind={risk.approved ? 'ok' : 'bad'}>{risk.approved ? 'approved' : 'blocked'}</Pill>}</h2>
-      {risk ? (<><ul className="checks" style={{ listStyle: 'none', paddingLeft: 0 }}>{(risk.checks as any[]).map((c, i) => <li key={i} className={c.passed ? 'ok' : 'no'}><b>{c.name.replace(/_/g, ' ')}</b>, {c.detail}</li>)}</ul>
+      {risk ? (<><ul className="checks" style={{ listStyle: 'none', paddingLeft: 0 }}>{(risk.checks as any[]).map((c, i) => { const ne = splitChecks(risk.checks).notEvaluated.includes(c); return <li key={i} className={c.passed ? 'ok' : ne ? 'skip' : 'no'}><b>{c.name.replace(/_/g, ' ')}</b>{ne ? ', not evaluated (no permissible size): ' : ', '}{humanDetail(c.detail)}</li>; })}</ul>
         <p className="muted">Sized {risk.qty} shares · est. ${Number(risk.est_notional).toFixed(2)} · projected single-stock exposure {Number(risk.projected_exposure_pct).toFixed(2)}% (cap 10%).</p></>)
         : <div className="muted">{o.decision === 'TRADE' ? 'Awaiting risk evaluation.' : `Not sent to the risk engine: decision was ${o.decision}.`}</div>}
 
@@ -77,7 +71,7 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
         ['Trade ID / status', <span key="a"><b>{tr.id}</b> <Status s={tr.status} /></span>],
         ['Allocation at entry', <Pct key="b" v={tr.allocation_pct != null ? Number(tr.allocation_pct) : null} signed={false} />],
         ['Entry', <span key="c">{Number(tr.entry_qty)} @ <Usd v={Number(tr.entry_price)} /> on <Time d={tr.entry_at} /></span>],
-        ['Mandatory exit deadline', <span key="d"><Time d={tr.deadline_at} /> <span className="muted">{holdingRemaining(tr.deadline_at, new Date()).label}</span></span>],
+        ['Mandatory exit deadline', <span key="d"><Time d={tr.deadline_at} /> <span className="muted">{tr.status === 'closed' ? `closed ${new Date(tr.exit_at).toISOString().slice(0, 10)}, before the deadline` : holdingRemaining(tr.deadline_at, new Date()).label}</span></span>],
         ['Policy version at execution', `v${tr.policy_version}`],
         ['Invalidation', tr.invalidation ?? 'n/a'],
       ]} /> : <div className="muted">{tr ? 'The order has not produced a filled position.' : 'No position was opened.'}</div>}
@@ -92,6 +86,7 @@ export default async function LedgerEntry({ params }: { params: Promise<{ id: st
       <h2>8 · Source reliability learning</h2>
       {tr ? (hist.length ? <Table head={['Source', 'Credit', 'Score used at entry', 'Score after trade', 'Δ', 'Evidence confidence']} right={[1, 2, 3, 4, 5]} empty="" rows={hist.map((h: any) => [h.name, <span key="a" className="num">{(Number(h.contribution) * 100).toFixed(0)}%</span>, <span key="b" className="num">{Number(h.score_before).toFixed(3)}</span>, <span key="c" className="num">{Number(h.score_after).toFixed(3)}</span>, <span key="d" className={`num ${Number(h.score_after) >= Number(h.score_before) ? 'pos' : 'neg'}`}>{(Number(h.score_after) - Number(h.score_before) >= 0 ? '+' : '') + (Number(h.score_after) - Number(h.score_before)).toFixed(3)}</span>, <span key="e" className="num">{(Number(h.confidence_after) * 100).toFixed(0)}%</span>])} />
         : <div className="muted">Learning is applied when the trade closes. Scores used at entry are frozen: {Object.entries(tr.source_scores_at_entry ?? {}).map(([s, v]) => `${names[s] ?? s} ${Number(v).toFixed(3)}`).join(' · ')}.</div>) : <div className="muted">No trade, so no outcome to learn from.</div>}
+      </div></div>
     </OpsShell>
   );
 }

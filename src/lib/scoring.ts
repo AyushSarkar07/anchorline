@@ -86,7 +86,7 @@ export function scoreOpportunity(i: ScoreInput): ScoreResult {
     reasons.push(...hardBlock);
   } else {
     decision = 'REJECT';
-    reasons.push(`Score ${score.toFixed(3)} below watch threshold ${p.watch_score}.`);
+    reasons.push(score >= p.watch_score ? `Score ${score.toFixed(3)} is above the watch threshold ${p.watch_score}, but the decision is REJECT because of the gate below.` : `Score ${score.toFixed(3)} below watch threshold ${p.watch_score}.`);
     reasons.push(...hardBlock);
   }
   return { score, components, contradiction_penalty: penalty, decision, reasons };
