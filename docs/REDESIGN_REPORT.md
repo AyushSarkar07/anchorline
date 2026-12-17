@@ -11,11 +11,10 @@ Built on branch `redesign-observatory`, then merged to `main` and deployed after
 - **Decision Ledger**: a chronological feed of expandable entries with the news, AI interpretation, risk result, and a four-rung ladder that keeps a recommendation, a submitted order, a fill and a completed trade apart.
 - **Login**: split screen with original signal-network artwork; access rules unchanged.
 - **Shell**: ink sidebar with a numbered index, India and New York clocks, market-session countdown, and an automation-health indicator that pulses only while a job is actually running.
+- **Finished pages**: Operating Costs is an editorial cost report (billed to date against the same usage at list price, bar chart by day). Emails & Policy is an inbox of expandable messages with outcome shapes, a policy timeline and the active configuration. System Activity is one filterable chronological log. The owner page opens with a one-line answer and five figures. The family page carries a ruled statement of account.
 
 ## What was not changed
 Backend, data model, authentication, roles, family isolation, paper-only restriction, the trading engine and every API. No new runtime dependencies: fonts load through `next/font`, all charts and artwork are SVG and CSS.
-
-- **Finished pages**: Operating Costs is an editorial cost report (billed to date against the same usage at list price, bar chart by day). Emails & Policy is an inbox of expandable messages with outcome shapes, a policy timeline and the active configuration. System Activity is one filterable chronological log. The owner page opens with a one-line answer and five figures. The family page carries a ruled statement of account.
 
 ## Critique and audit
 - **Impeccable critique**: design review 27/40 ("acceptable, upper"), plus the detector and a browser overlay pass. Weak spots were consistency, flexibility and error recovery.
