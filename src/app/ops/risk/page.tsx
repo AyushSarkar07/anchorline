@@ -64,7 +64,6 @@ export default async function Risk() {
       <h2>System health</h2>
       <ul>
         {ints.map(i => <li key={i.key}><Pill kind={i.on ? 'ok' : 'bad'}>{i.on ? 'configured' : 'missing'}</Pill> {i.label}{!i.on && <span className="muted">: {i.fix}</span>}</li>)}
-        <li><Pill kind={jobs.some(j => j.failed) ? 'mid' : 'ok'}>{jobs.reduce((s, j) => s + j.failed, 0)} failed runs</Pill> across scheduled workflows</li>
         <li><Pill kind={alloc.ok && !alloc.placeholder ? 'ok' : 'mid'}>families</Pill> {alloc.message} {session.role === 'karthik' && <a href="/ops/families">{alloc.placeholder ? 'Enter real allocations' : 'Review allocations'}</a>}</li>
       </ul>
     </OpsShell>

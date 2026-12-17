@@ -30,9 +30,9 @@ async function automation(mode: Mode) {
   try {
     const db = await Promise.race([getDb(), new Promise<never>((_, r) => setTimeout(() => r(new Error('timeout')), 1500))]);
     const like = mode === 'demo' ? `slot LIKE 'demo-%'` : `slot NOT LIKE 'demo-%'`;
-    const r = await Promise.race([db.one<any>(`SELECT MAX(finished_at) FILTER (WHERE status='ok') AS last_ok, COUNT(*) FILTER (WHERE status='running' AND started_at > now() - interval '10 minutes')::int AS running, COUNT(*) FILTER (WHERE status='failed' AND started_at > now() - interval '24 hours')::int AS failed24 FROM job_runs WHERE ${like}`), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 1500))]);
+    const r = await Promise.race([db.one<any>(`SELECT MAX(finished_at) FILTER (WHERE status='ok') AS last_ok, COUNT(*) FILTER (WHERE status='running' AND started_at > now() - interval '10 minutes')::int AS running FROM job_runs WHERE ${like}`), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 1500))]);
     const ageMin = r?.last_ok ? Math.round((Date.now() - new Date(r.last_ok).getTime()) / 60000) : null;
-    return { ageMin, running: Number(r?.running ?? 0), failed24: Number(r?.failed24 ?? 0) };
+    return { ageMin, running: Number(r?.running ?? 0) };
   } catch { return null; }
 }
 
@@ -61,7 +61,7 @@ export async function OpsShell({ path, mode, session, title, sub, children }: { 
           <div className="instrument-bar" role="region" aria-label="Market and system status">
             <Clocks serverNow={now.toISOString()} />
             <span className={`session ${st.state}`} title={st.session ? `Session ${st.session.open.toISOString()} to ${st.session.close.toISOString()}` : 'No session today'}><i className="dot" aria-hidden="true" />US market {st.state === 'open' ? 'open' : st.state === 'pre' ? 'pre-open' : 'closed'} · <Countdown label={mm.label.replace('US market ', '')} at={mm.at} serverNow={now.toISOString()} /></span>
-            {auto && <span className={`health ${healthy ? 'ok' : 'warn'}`}><i className={`dot ${auto.running ? 'run' : ''}`} aria-hidden="true" />Automation {healthy ? 'healthy' : 'quiet'} · last cycle {auto.ageMin === 0 ? 'under a minute' : `${auto.ageMin} min`} ago{auto.running ? ' · running now' : ''}{auto.failed24 > 0 && <> · {auto.failed24} failed run{auto.failed24 === 1 ? '' : 's'} in 24 h <a href="/ops/activity?k=errors">see why</a></>}</span>}
+            {auto && <span className={`health ${healthy ? 'ok' : 'warn'}`}><i className={`dot ${auto.running ? 'run' : ''}`} aria-hidden="true" />Automation {healthy ? 'healthy' : 'quiet'} · last cycle {auto.ageMin === 0 ? 'under a minute' : `${auto.ageMin} min`} ago{auto.running ? ' · running now' : ''}</span>}
             <span className="grow" /><RefreshButton /><a className="tutorial-link" href="/tutorial">Tutorial</a>
           </div>
           <div className="topbar"><div><h1>{title} <DemoTag mode={mode} /></h1>{sub && <div className="sub">{sub}</div>}</div></div>
