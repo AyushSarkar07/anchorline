@@ -31,7 +31,7 @@ export default async function Owner() {
     <>
       <DemoBanner mode={mode} />
       <><a className="skip" href="#main">Skip to content</a><main className="owner" id="main">
-        <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>Pilot performance <DemoTag mode={mode} /></h1><div className="sub">For Mr Anand · US market {st.state}{st.session && ` · ${fmtIST(st.session.open)} → ${fmtIST(st.session.close)}`}</div></div><div style={{ fontSize: 13 }}><a href="/tutorial">Tutorial</a> · {session.role === 'karthik' && <><a href="/ops">← Operations</a> · </>}<a href="/logout">Sign out</a></div></div>
+        <div className="topbar"><div><div className="brand">⚓ ANCHORLINE</div><h1>Pilot performance <DemoTag mode={mode} /></h1><div className="sub">For Mr Anand · US market {st.state}{st.session && ` · ${fmtIST(st.session.open)} → ${fmtIST(st.session.close)}`}</div></div><div style={{ fontSize: 13 }}><a href="/tutorial">Tutorial</a>{session.role === 'karthik' && <> · <a href="/ops">← Operations</a></>}{session.role !== 'viewer' && <> · <a href="/logout">Sign out</a></>}</div></div>
         <section className="exec dark" aria-label="Pilot at a glance">
           <p className="eyebrow-d">The one-line answer</p>
           <p className="exec-line">{headline}</p>

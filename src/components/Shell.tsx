@@ -54,7 +54,7 @@ export async function OpsShell({ path, mode, session, title, sub, children }: { 
             {!session.demoOnly && process.env.DEMO_ACCESS === '1' && <div><a href={`/mode?set=${mode === 'demo' ? 'live' : 'demo'}&next=${path}`}>Switch to {mode === 'demo' ? 'live data' : 'demo replay'}</a></div>}
             <div><a href="/owner">Owner dashboard</a></div>
             {(session.role === 'viewer' || session.role === 'auditor') && <div><a href="/family">Family dashboard</a></div>}
-            <div><a href="/logout">{session.role === 'viewer' || session.role === 'auditor' ? 'Exit' : 'Sign out'}</a></div>
+            {session.role !== 'viewer' && <div><a href="/logout">{session.role === 'auditor' ? 'Exit' : 'Sign out'}</a></div>}
           </div>
         </aside>
         <main className="main" id="main">
